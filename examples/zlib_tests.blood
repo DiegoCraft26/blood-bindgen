@@ -1,0 +1,27 @@
+namespace zlib
+
+test "compress and uncompress round trip through real zlib" {
+    provide { C } {
+        let text = "blood blood blood blood blood blood blood blood blood blood"
+        let src: [u8] = text
+        let n = std.ffi.CULong.from_u64(src.len())
+        let packed: Vec<u8> = Vec.filled(200, 0u8)
+        let packed_len: [std.ffi.CULong; 1] = [std.ffi.CULong.from_u64(200)]
+        assert C.compress(mut packed, mut packed_len, .Some(src), n) == Z_OK
+        assert packed_len[0].to_u64() < src.len()
+        let back: Vec<u8> = Vec.filled(200, 0u8)
+        let back_len: [std.ffi.CULong; 1] = [std.ffi.CULong.from_u64(200)]
+        assert C.uncompress(mut back, mut back_len, .Some(packed[0..packed_len[0].to_u64()]), packed_len[0]) == Z_OK
+        assert back_len[0].to_u64() == src.len()
+        assert back[0..src.len()] == src
+    }
+}
+
+test "crc32 check value and library version" {
+    provide { C } {
+        let s: [u8] = "123456789"
+        assert C.crc32(std.ffi.CULong.from_u64(0), .Some(s), 9).to_u64() == 0xcbf43926
+        let v = C.zlibVersion() ?? c""
+        assert v.to_str()? == ZLIB_VERSION
+    }
+}

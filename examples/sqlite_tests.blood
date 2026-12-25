@@ -1,0 +1,19 @@
+namespace sqlite
+
+test "create, insert and query through real sqlite" {
+    provide { C } {
+        let db: Option<std.ffi.MutPtr<sqlite3>> = .None
+        assert C.sqlite3_open(.Some(c":memory:"), mut db) == SQLITE_OK
+        let err: Option<std.ffi.MutPtr<i8>> = .None
+        assert C.sqlite3_exec(db, .Some(c"create table t(n int, s text); insert into t values (41,'a'),(42,'blood')"), .None, .None, mut err) == SQLITE_OK
+        assert err.is_none()
+        let st: Option<std.ffi.MutPtr<sqlite3_stmt>> = .None
+        let tail: Option<std.ffi.Ptr<i8>> = .None
+        assert C.sqlite3_prepare_v2(db, .Some(c"select n, s from t where n > 41"), -1, mut st, mut tail) == SQLITE_OK
+        assert C.sqlite3_step(st) == SQLITE_ROW
+        assert C.sqlite3_column_int(st, 0) == 42
+        assert C.sqlite3_step(st) == SQLITE_DONE
+        assert C.sqlite3_finalize(st) == SQLITE_OK
+        assert C.sqlite3_close(db) == SQLITE_OK
+    }
+}

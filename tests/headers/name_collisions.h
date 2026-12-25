@@ -1,0 +1,10 @@
+struct stat2 { int a; };
+int stat2(struct stat2 *s);
+typedef struct C { int q; } C;
+int useC(C *C);
+struct Vec { int a; };
+int v(struct Vec *x);
+struct Option { int a; };
+int o(struct Option *x);
+struct Address { int street; };
+int ad(struct Address *a);

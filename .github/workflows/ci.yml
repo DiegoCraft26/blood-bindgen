@@ -1,0 +1,75 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "0 12 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.13"]
+    env:
+      BLOOD_VERSION: "0.0.23"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install clang and the libraries in tests/libraries.txt
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang libasound2-dev libbz2-dev libcairo2-dev libcurl4-openssl-dev libexpat1-dev \
+            libgit2-dev libglfw3-dev libjpeg-dev liblz4-dev liblzma-dev libncurses-dev libopus-dev libpcre2-dev \
+            libpng-dev libreadline-dev libsdl2-dev libsodium-dev libsqlite3-dev libssl-dev libuv1-dev libvulkan-dev \
+            libx11-dev libzstd-dev portaudio19-dev zlib1g-dev
+      - name: Install pinned Blood, checked against SHA256SUMS
+        run: |
+          cd "$RUNNER_TEMP"
+          release="https://github.com/anomalyco/blood/releases/download/v$BLOOD_VERSION"
+          archive="blood-$BLOOD_VERSION-linux-x86_64.tar.gz"
+          curl -fsSLO "https://raw.githubusercontent.com/anomalyco/blood/v$BLOOD_VERSION/tools/install/install.sh"
+          curl -fsSLO "$release/SHA256SUMS.txt"
+          curl -fsSLO "$release/$archive"
+          sha256sum -c --ignore-missing SHA256SUMS.txt
+          sh install.sh --version "$BLOOD_VERSION" --archive "$archive" --checksums SHA256SUMS.txt
+          echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+      - run: blood --version
+      - run: pip install '.[test]'
+      - run: pytest -rs
+      - run: pip install ruff && ruff check . && ruff format --check .
+
+  latest-blood:
+    # Early warning only: a new Blood release must not block anything.
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Install C tools
+        run: sudo apt-get update && sudo apt-get install -y clang zlib1g-dev libsqlite3-dev
+      - name: Install latest Blood (the installer checks SHA256SUMS)
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSLO https://raw.githubusercontent.com/anomalyco/blood/HEAD/tools/install/install.sh
+          sh install.sh --version latest
+          echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+      - run: blood --version
+      - run: pip install '.[test]'
+      - run: pytest -rs

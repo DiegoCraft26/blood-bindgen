@@ -1,0 +1,27 @@
+# One library per line: name, header under /usr/include, options for generate.
+alsa alsa/asoundlib.h --allow snd_*
+bz2 bzlib.h
+cairo cairo/cairo.h -I /usr/include/cairo
+curl curl/curl.h --allow curl_* --allow CURL*
+expat expat.h
+git git2.h --allow git_*
+glfw GLFW/glfw3.h
+jpeg jpeglib.h --allow jpeg_* --include stdio.h
+lz4 lz4.h
+lzma lzma.h --allow lzma_*
+ncurses ncurses.h
+opus opus/opus.h --allow opus_*
+pcre pcre2.h -D PCRE2_CODE_UNIT_WIDTH=8
+png png.h
+portaudio portaudio.h
+readline readline/readline.h --include stdio.h
+sdl2 SDL2/SDL.h --allow SDL_*
+sdl3 SDL3/SDL.h --allow SDL_*
+sodium sodium.h --allow crypto_*
+sqlite sqlite3.h
+ssl openssl/evp.h --allow EVP_*
+uv uv.h --allow uv_*
+vk vulkan/vulkan.h --allow vk*
+x11 X11/Xlib.h
+zlib zlib.h
+zstd zstd.h

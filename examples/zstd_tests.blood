@@ -1,0 +1,17 @@
+namespace zstd
+
+test "compress and decompress" {
+    provide { C } {
+        let text: [u8] = "blood blood blood blood blood blood blood blood"
+        let size = std.ffi.CSize.from_u64(text.len())
+        let limit = C.ZSTD_compressBound(size)
+
+        let packed: Vec<u8> = Vec.filled(limit.to_u64(), 0u8)
+        let packed_size = C.ZSTD_compress(mut packed, limit, .Some(text), size, ZSTD_CLEVEL_DEFAULT)
+        assert C.ZSTD_isError(packed_size) == 0 && packed_size.to_u64() < text.len()
+
+        let back: Vec<u8> = Vec.filled(text.len(), 0u8)
+        assert C.ZSTD_decompress(mut back, size, .Some(packed), packed_size).to_u64() == text.len()
+        assert back[0..back.len()] == text
+    }
+}
