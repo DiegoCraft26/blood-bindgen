@@ -128,6 +128,11 @@ CASES = {
         "/** Checks it. if @return == 0, it is not conformant. */\nint f(void);\n",
         {"f": "Checks it. if @return == 0, it is not conformant."},
     ),
+    "param_direction_after_a_space": (
+        "/** Decodes. @param [in] a the length\n * @param [in, out] b the state\n * @param[out] c the result */\n"
+        "int f(int a, int b, int c);\n",
+        {"f": "Decodes.\n`a`: the length\n`b`: the state\n`c`: the result"},
+    ),
     "param_after_a_bullet": (
         "/* * @param s parser context. */\nint f(int s);\n",
         {"f": "`s`: parser context."},

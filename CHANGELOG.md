@@ -5,8 +5,8 @@
 - On PyPI: `pip install blood-bindgen`.
 - `generate` binds pointers to fixed-size arrays, such as `fftw_complex *`: 50 more functions in FFTW. `check` compares
   their length and type.
-- `generate` translates more Doxygen: `@code` becomes a Markdown block, `@ref` and `@retval` become text, and `@ingroup`
-  is left out.
+- `generate` translates more Doxygen: `@code` becomes a Markdown block, `@ref` and `@retval` become text, `@ingroup`
+  is left out, and `@param [in]` works with the space.
 - `generate` marks deprecated structs, fields, enumerators and constants, as it does with functions.
 - `--help` describes every option, and the error for a missing header mentions `--pkg-config`.
 - The tests cover 15 more libraries, such as HarfBuzz, libssh and mpv.
