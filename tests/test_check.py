@@ -1040,6 +1040,8 @@ CONSTANTS = """#include <stdio.h>
 #define TWICE(x) (2 * (x))
 #define EMPTY
 #define SUM (LIMIT + 1)
+#define FLAG_RW ((1 << 0) | (1 << 2))
+#define FLAG_ALL (~0u)
 enum { FIRST = -1, SECOND, BIG = 1 << 20 };
 struct s { enum { INSIDE = 7 } kind; };
 int f(void);
@@ -1054,7 +1056,7 @@ int f(void);
         ("LIMIT = 5", "correct"),
         ("LIMIT: u8 = 0x5u8  // five", "correct"),
         ("LIMIT: i32 = 0b101", "correct"),
-        ("LIMIT: i32 = 2 + 3", "unchecked"),
+        ("LIMIT: i32 = 2 + 3", "correct"),
         ("LIMIT: i32 = OTHER", "unchecked"),
         ("MASK: i32 = -1", "correct"),
         ("MASK: i64 = -1", "incorrect"),
@@ -1090,6 +1092,12 @@ int f(void);
         ("BIG: i32 = 1 << 19", "incorrect"),
         ("BIG: i32 = 1 << 31", "unchecked"),
         ("BIG: i32 = 1 << 80", "unchecked"),
+        ("FLAG_RW: u32 = (1 << 0) | (1 << 2)", "correct"),
+        ("FLAG_RW: u32 = (1 << 0) | (1 << 3)", "incorrect"),
+        ("FLAG_RW: u32 = (0x07 & 0x05) ^ 0x00", "correct"),
+        ("FLAG_ALL: u32 = ~0u32", "correct"),
+        ("FLAG_ALL: u8 = ~0u32", "unchecked"),
+        ("FLAG_RW: u32 = FLAG_READ | FLAG_WRITE", "unchecked"),
         ("INSIDE: u32 = 8", "incorrect"),
         ("WHERE: i32 = 7", "unchecked"),
         ("BUFSIZ: i32 = 3", "unchecked"),  # from stdio.h

@@ -434,6 +434,127 @@ ESCAPE = re.compile(r"\\x([\da-f]{2})|\\u\{([\da-f]+)\}|\\(.)|\$(.)", re.I | re.
 PLAIN = {"n": "\n", "r": "\r", "t": "\t", "0": "\0", '"': '"', "\\": "\\", "'": "'"}
 
 
+_INT_TOKEN = re.compile(
+    r"\s*(<<|>>|[|&^+\-~()]|(?:0[xX][\da-fA-F_]+|0[bB][01_]+|\d[\d_]*)(?:([iu])(8|16|32|64))?)"
+)
+
+
+def _eval_int_expr(text: str) -> int | None:
+    """Safely evaluate constant integer expressions with bitwise, shift, add/sub, and unary ~/-."""
+    pos, n = 0, len(text)
+    toks: list[tuple[str, int | None, int | None]] = []
+    while pos < n:
+        if text[pos:].isspace():
+            break
+        m = _INT_TOKEN.match(text, pos)
+        if not m:
+            return None
+        raw = m.group(1)
+        pos = m.end()
+        if raw in ("<<", ">>", "|", "&", "^", "+", "-", "~", "(", ")"):
+            toks.append((raw, None, None))
+        else:
+            signed_ch, width_s = m.group(2), m.group(3)
+            digits = re.sub(r"[iu](?:8|16|32|64)$", "", raw, flags=re.I).replace("_", "")
+            base = {"0x": 16, "0b": 2}.get(digits[:2].lower(), 10)
+            val = int(digits, base)
+            unsigned_bits = int(width_s) if (signed_ch and signed_ch.lower() == "u") else None
+            toks.append(("NUM", val, unsigned_bits))
+    if not toks:
+        return None
+    idx = 0
+
+    def peek() -> str | None:
+        return toks[idx][0] if idx < len(toks) else None
+
+    def parse_or() -> tuple[int, int | None]:
+        val, ub = parse_xor()
+        while peek() == "|":
+            nonlocal idx
+            idx += 1
+            rv, rub = parse_xor()
+            val, ub = val | rv, ub or rub
+        return val, ub
+
+    def parse_xor() -> tuple[int, int | None]:
+        val, ub = parse_and()
+        while peek() == "^":
+            nonlocal idx
+            idx += 1
+            rv, rub = parse_and()
+            val, ub = val ^ rv, ub or rub
+        return val, ub
+
+    def parse_and() -> tuple[int, int | None]:
+        val, ub = parse_shift()
+        while peek() == "&":
+            nonlocal idx
+            idx += 1
+            rv, rub = parse_shift()
+            val, ub = val & rv, ub or rub
+        return val, ub
+
+    def parse_shift() -> tuple[int, int | None]:
+        val, ub = parse_add()
+        while peek() in ("<<", ">>"):
+            nonlocal idx
+            op = toks[idx][0]
+            idx += 1
+            rv, _ = parse_add()
+            if not (0 <= rv < 64):
+                raise ValueError("shift out of range")
+            val = (val << rv) if op == "<<" else (val >> rv)
+        return val, ub
+
+    def parse_add() -> tuple[int, int | None]:
+        val, ub = parse_unary()
+        while peek() in ("+", "-"):
+            nonlocal idx
+            op = toks[idx][0]
+            idx += 1
+            rv, rub = parse_unary()
+            val = (val + rv) if op == "+" else (val - rv)
+            ub = ub or rub
+        return val, ub
+
+    def parse_unary() -> tuple[int, int | None]:
+        nonlocal idx
+        if peek() == "~":
+            idx += 1
+            val, ub = parse_unary()
+            return (((~val) & ((1 << ub) - 1)) if ub else ~val), ub
+        if peek() == "-":
+            idx += 1
+            val, ub = parse_unary()
+            return -val, ub
+        if peek() == "+":
+            idx += 1
+            return parse_unary()
+        return parse_primary()
+
+    def parse_primary() -> tuple[int, int | None]:
+        nonlocal idx
+        t = peek()
+        if t == "NUM":
+            _, val, ub = toks[idx]
+            idx += 1
+            return val, ub  # type: ignore[return-value]
+        if t == "(":
+            idx += 1
+            val, ub = parse_or()
+            if peek() != ")":
+                raise ValueError("unclosed parenthesis")
+            idx += 1
+            return val, ub
+        raise ValueError("unexpected token")
+
+    try:
+        result, _ = parse_or()
+    except ValueError:
+        return None
+    return result if idx == len(toks) else None
+
+
 def literal(tokens: list[str]) -> int | float | str | None:
     text = "".join(tokens)
     if text in ("true", "false"):
@@ -443,12 +564,8 @@ def literal(tokens: list[str]) -> int | float | str | None:
         base = {"0x": 16, "0b": 2}.get(digits[:2].lower(), 10)  # `010` is ten
         decimal = base == 10 and (number[3] or number[4])
         return (-1 if number[1] else 1) * (float(digits) if decimal else int(digits, base))
-    if shift := re.fullmatch(
-        r"((?:0x[\da-f_]+|0b[01_]+|\d[\d_]*)(?:[iu](?:8|16|32|64))?)<<(\d[\d_]*(?:[iu](?:8|16|32|64))?)", text, re.I
-    ):
-        left, right = literal([shift[1]]), literal([shift[2]])
-        if isinstance(left, int) and isinstance(right, int) and 0 <= right < 64:
-            return left << right
+    if (expr_val := _eval_int_expr(text)) is not None:
+        return expr_val
     if bits := re.fullmatch(r"std\.f(32|64)\.from_bits\(0x([\da-f_]+)(?:u32|u64)?\)", text):  # as `generate` writes it
         size = int(bits[1]) // 8
         return struct_.unpack({4: "<f", 8: "<d"}[size], int(bits[2].replace("_", ""), 16).to_bytes(size, "little"))[0]
