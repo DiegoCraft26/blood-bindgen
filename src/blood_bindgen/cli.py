@@ -1,6 +1,7 @@
 """Commands: stdout is one JSON object, and the exit code 0 is success, 1 wrong bindings, 2 a bad call or header."""
 
 import argparse
+import fnmatch
 import importlib
 import itertools
 import json
@@ -67,6 +68,12 @@ def arguments(argv):
     preprocessor(c)
     c.add_argument("--struct", **many, metavar="BLOOD=C", help="pair two structs (repeatable)")
     c.add_argument("--fail-on-unchecked", action="store_true", help="fail if any declaration is unchecked")
+    c.add_argument(
+        "--allow-unchecked",
+        **many,
+        metavar="GLOB",
+        help="allow matching unchecked names with --fail-on-unchecked (repeatable)",
+    )
     c.add_argument("--format", choices=("json", "text"), default="json", help="output format (default: json)")
     c.add_argument("--std", help="language standard of HEADER, such as c++20 or c23")
     return parser.parse_args(argv)
@@ -199,10 +206,26 @@ def verify(a) -> dict:
     return done
 
 
+def entry_name(entry: dict) -> str:
+    return entry.get("function") or entry.get("struct") or entry.get("enum") or entry["constant"]
+
+
 def check(a) -> dict:
     pkg_config(a)
     report = module("check").check(a.header, a.bindings, a.include, a.define, a.before, a.struct, a.std)
-    if a.fail_on_unchecked and report["unchecked"]:
+    used: set[str] = set()
+    remaining = []
+    for entry in report["unchecked"]:
+        name = entry_name(entry)
+        matched = [p for p in a.allow_unchecked if fnmatch.fnmatchcase(name, p)]
+        if matched:
+            used.update(matched)
+        else:
+            remaining.append(entry)
+    for pattern in dict.fromkeys(a.allow_unchecked):
+        if pattern not in used:
+            print(f"blood-bindgen: --allow-unchecked {pattern!r} matches nothing", file=sys.stderr)
+    if a.fail_on_unchecked and remaining:
         report["ok"] = False
     return report
 
@@ -218,9 +241,6 @@ def say(stream, *lines: str) -> bool:
 
 
 def format_check_text(report: dict) -> list[str]:
-    def entry_name(entry: dict) -> str:
-        return entry.get("function") or entry.get("struct") or entry.get("enum") or entry["constant"]
-
     lines = [
         *(f"{e['file']}:{e['line']}: {entry_name(e)}: {'; '.join(e['differences'])}" for e in report["incorrect"]),
         *(f"{e['file']}:{e['line']}: {entry_name(e)}: unchecked ({e['why']})" for e in report["unchecked"]),

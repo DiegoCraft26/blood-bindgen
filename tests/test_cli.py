@@ -602,3 +602,55 @@ def test_a_missing_header_suggests_pkg_config(tmp_path):
     (tmp_path / "x.h").write_text('#include "not/there.h"\n')
     code, out, _ = cli("generate", tmp_path / "x.h", "--name", "x", "-o", tmp_path / "out")
     assert code == 2 and "-I" in out["fix"] and "--pkg-config" in out["fix"], out
+
+
+def test_check_allow_unchecked_globs_and_stale_warning(tmp_path):
+    (tmp_path / "x.h").write_text("int ok(int a);\nint bad(int a);\nenum color { RED };\n#define HERE __LINE__\n")
+    bindings = (
+        "@repr(C) pub struct Mystery { x: i32 }\n"
+        "pub enum Color { Red }\n"
+        "const HERE: i32 = 1\n"
+        "extern service std.sys.ProcSys {\n"
+        "    fn ok(a: i32) -> i32\n"
+        "    fn missing_one()\n"
+        "}\n"
+        "extern service CapsLinux {\n"
+        "    fn uring_setup()\n"
+        "}\n"
+    )
+    (tmp_path / "x.blood").write_text(bindings)
+    base = ("check", "x.h", "x.blood", "--struct", "Color=enum color", "--fail-on-unchecked")
+
+    # Without --allow-unchecked, unchecked entries fail.
+    code, out, r = cli(*base, cwd=tmp_path)
+    assert code == 1 and not out["ok"] and len(out["unchecked"]) == 5 and r.stderr == "", out
+
+    # Repeatable globs matching function, struct, enum, and constant allow them and exit 0.
+    allow_all = (
+        "--allow-unchecked",
+        "std.sys.ProcSys.*",
+        "--allow-unchecked",
+        "CapsLinux.uring_setup",
+        "--allow-unchecked",
+        "Myst*",
+        "--allow-unchecked",
+        "Color",
+        "--allow-unchecked",
+        "HER?",
+    )
+    code, out, r = cli(*base, *allow_all, cwd=tmp_path)
+    assert code == 0 and out["ok"] and len(out["unchecked"]) == 5 and r.stderr == "", (out, r.stderr)
+
+    # A new unchecked entry not covered by the patterns still exits 1.
+    code, out, _ = cli(*base, *allow_all[:-2], cwd=tmp_path)
+    assert code == 1 and not out["ok"], out
+
+    # A pattern that matches nothing warns on stderr (deduplicated).
+    code, out, r = cli(*base, *allow_all, "--allow-unchecked", "stale.*", "--allow-unchecked", "stale.*", cwd=tmp_path)
+    assert code == 0 and out["ok"], out
+    assert r.stderr == "blood-bindgen: --allow-unchecked 'stale.*' matches nothing\n"
+
+    # --allow-unchecked never hides an incorrect declaration even if its name matches.
+    (tmp_path / "x.blood").write_text(bindings.replace("fn ok(a: i32) -> i32", "fn bad(a: i64) -> i32"))
+    code, out, _ = cli(*base, *allow_all, cwd=tmp_path)
+    assert code == 1 and not out["ok"] and out["incorrect"], out

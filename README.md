@@ -123,11 +123,12 @@ blood-bindgen generate HEADER --name NAME [-o DIR | --dry-run] [--lib LIB] [--al
                        [--variadic FUNCTION=TYPE,...] [--pkg-config NAME] [--std STD]
 blood-bindgen verify DIR [--link] [-L DIR]
 blood-bindgen check HEADER BINDINGS... [--include HEADER] [-I DIR] [-D MACRO] [--struct BLOOD=C] [--fail-on-unchecked]
-                    [--pkg-config NAME] [--std STD] [--format json|text]
+                    [--allow-unchecked GLOB] [--pkg-config NAME] [--std STD] [--format json|text]
 ```
 
 - With `--fail-on-unchecked`, `check` exits with status 1 if it cannot verify a declaration. By default it lists
-  these declarations in `unchecked` and fails only for incorrect declarations or errors.
+  these declarations in `unchecked` and fails only for incorrect declarations or errors. Pass `--allow-unchecked GLOB`
+  (repeatable) to accept known unchecked names while still failing on new unchecked entries and any `incorrect` entry.
 - `--std c23` reads the header as that standard of its language.
 - `check --format text` prints one line per problem instead of JSON.
 - `--lib` is the linker name, as in `-lz`. Only `verify --link` checks it: it links a small C program, and says which
