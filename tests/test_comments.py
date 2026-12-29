@@ -128,6 +128,14 @@ CASES = {
         "/** Supported modes:\n * @li read mode\n * \\li write mode\n */\nint set_mode(int mode);\n",
         {"set_mode": "Supported modes:\n- read mode\n- write mode"},
     ),
+    "doxygen_par_headings": (
+        "/** Opens a device.\n * @par Thread safety:\n * Safe to call from any thread.\n"
+        " * \\par Example\n * Call once at startup.\n * @par\n * Done.\n */\nint open_device(void);\n",
+        {
+            "open_device": "Opens a device.\n**Thread safety:**\nSafe to call from any thread.\n"
+            "**Example**\nCall once at startup.\n\nDone."
+        },
+    ),
     "midline_deprecated": (
         "/** Divides. \\deprecated use div2 */\nint f(int a);\n",
         {"f": "Divides.\nDeprecated: use div2"},
