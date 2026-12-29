@@ -75,11 +75,11 @@ def test_generate_reports_counts_and_writes_the_package(header, tmp_path):
 
 
 def test_generate_dry_run(header, tmp_path):
-    code, out, _ = cli("generate", header, "--name", "geo", "--dry-run")
+    code, out, _ = cli("generate", header, "--name", "geo", "--dry-run", cwd=tmp_path)
     assert code == 0
     assert out == {"ok": True, "functions": 2, "structs": 1, "opaque": 0, "constants": 4, "skipped": {"function": 1}}
-    assert not list(tmp_path.iterdir())
-    code_missing, out_missing, r_missing = cli("generate", header, "--name", "geo")
+    assert list(tmp_path.iterdir()) == [header]
+    code_missing, out_missing, r_missing = cli("generate", header, "--name", "geo", cwd=tmp_path)
     assert code_missing == 2
     assert out_missing["ok"] is False
     assert r_missing.stderr

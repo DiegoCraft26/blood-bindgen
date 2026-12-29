@@ -139,7 +139,7 @@ def generate(a) -> dict:
             "invalid --name", "use letters, digits and _, not starting with a digit, and no Blood keyword", [a.name]
         )
     if not a.out and not a.dry_run:
-        raise Failure("usage error", "run `blood-bindgen generate --help`", [("the following arguments are required: -o")])
+        raise Failure("usage error", "run `blood-bindgen generate --help`", ["the following arguments are required: -o"])
     pkg_config(a)
     options = {k: v for k, v in vars(a).items() if k not in ("command", "out", "dry_run")}
     reader, lib = read(options)
