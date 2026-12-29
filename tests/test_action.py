@@ -82,6 +82,16 @@ def test_step_summary_is_written_when_configured(tmp_path):
     assert "| incorrect | 1 |" in fail_text
     assert "| unchecked | 1 |" in fail_text
     assert "`L.f`" in fail_text and "`x.blood:2`" in fail_text
+    assert "| Declaration | Location | Reason |" in fail_text
+    assert "`L.h`" in fail_text and "`x.blood:3`" in fail_text
+
+    (tmp_path / "x.blood").write_text("extern service L {\n    fn f(a: i32) -> i32\n    fn h()\n}\n")
+    pass_summary = tmp_path / "pass_unchecked.md"
+    code, _ = step(tmp_path, "x.blood", extra_env={"GITHUB_STEP_SUMMARY": str(pass_summary)})
+    assert code == 0
+    pass_text = pass_summary.read_text()
+    assert "| Declaration | Location | Reason |" in pass_text
+    assert "`L.h`" in pass_text and "`x.blood:3`" in pass_text
 
 
 def test_warn_on_unchecked_emits_warning_annotations(tmp_path):
@@ -104,6 +114,12 @@ def test_fail_on_unchecked_exits_nonzero(tmp_path):
     assert step(tmp_path, "x.blood")[0] == 0
     code, lines = step(tmp_path, "x.blood", extra_env={"FAIL_ON_UNCHECKED": "true"})
     assert code == 1
+    assert lines[0].startswith("::error file=x.blood,line=3::L.h: "), lines
+    assert lines[-1] == "1 correct, 0 incorrect, 1 unchecked"
+
+    code, lines = step(tmp_path, "x.blood", "--fail-on-unchecked")
+    assert code == 1
+    assert lines[0].startswith("::error file=x.blood,line=3::L.h: "), lines
     assert lines[-1] == "1 correct, 0 incorrect, 1 unchecked"
 
 
