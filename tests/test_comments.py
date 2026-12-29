@@ -362,6 +362,12 @@ CASES = {
         " * Details.\n * @endparblock\n * \\endcond\n */\nint f(void);\n",
         {"f": "Summary.\nDetails."},
     ),
+    "doxygen_relates_memberof_overload_markers_dropped": (
+        "/** Summary.\n * @relates Foo\n * \\memberof Foo\n * @overload\n"
+        " * \\overload void f(int)\n * Details.\n */\nint f(void);\n"
+        "/** @code\n * @relates Foo\n * @endcode\n */\nint g(void);\n",
+        {"f": "Summary.\nDetails.", "g": "```c\n@relates Foo\n```"},
+    ),
 }
 
 
