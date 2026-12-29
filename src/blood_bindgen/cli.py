@@ -244,7 +244,11 @@ def say(stream, *lines: str) -> bool:
 def format_check_text(report: dict) -> list[str]:
     lines = [
         *(f"{e['file']}:{e['line']}: {entry_name(e)}: {'; '.join(e['differences'])}" for e in report["incorrect"]),
-        *(f"{e['file']}:{e['line']}: {entry_name(e)}: unchecked ({e['why']})" for e in report["unchecked"]),
+        *(
+            f"{e['file']}:{e['line']}: {entry_name(e)}: "
+            f"{'unchecked, allowed' if e.get('allowed') else 'unchecked'} ({e['why']})"
+            for e in report["unchecked"]
+        ),
         ", ".join(f"{len(report[k])} {k}" for k in ("correct", "incorrect", "unchecked")),
     ]
     return lines
