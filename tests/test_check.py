@@ -2371,3 +2371,111 @@ def test_check_float_exponent_underscores(tmp_path):
         [],
         [],
     ), out
+
+
+def test_int_const_methods(tmp_path):
+    """Typed integer wrapping, saturating, and abs const methods are evaluated."""
+    (tmp_path / "x.h").write_text(
+        "#define WADD_U32 3u\n"
+        "#define WADD_OVF 0u\n"
+        "#define WSUB_U32 0xFFFFFFFFu\n"
+        "#define WMUL_U32 6u\n"
+        "#define WMUL_OVF 0u\n"
+        "#define WADD_I32 (-2147483647 - 1)\n"
+        "#define WSUB_I32 2147483647\n"
+        "#define WMUL_I8 (-128)\n"
+        "#define SADD_U32 0xFFFFFFFFu\n"
+        "#define SSUB_U32 0u\n"
+        "#define SADD_I32 2147483647\n"
+        "#define SSUB_I32 (-2147483647 - 1)\n"
+        "#define ABS_NEG 5\n"
+        "#define ABS_POS 5\n"
+        "#define ABS_ZERO 0\n"
+        "#define ABS_PREC (-5)\n"
+        "#define CHAINED 9u\n"
+        "#define CAST_RECV 0xFFFFFFFFu\n"
+        "#define WRONG 10u\n"
+        "#define UNTYPED 3u\n"
+        "#define UNTYPED_ABS 5\n"
+        "#define MIN_ABS 0\n"
+        "#define MIN_I8_ABS 0\n"
+        "#define UNSIGNED_ABS 5u\n"
+        "#define TYPE_MISMATCH 3u\n"
+        "#define OUT_OF_RANGE_ARG 1u\n"
+        "#define UNKNOWN_METHOD 3u\n"
+        "#define BAD_ARITY 3u\n"
+        "#define BAD_ABS_ARITY 5\n"
+    )
+    bindings = (
+        "const WADD_U32: u32 = 1u32.wrapping_add(2u32)\n"
+        "const WADD_OVF: u32 = 0xFFFFFFFFu32.wrapping_add(1u32)\n"
+        "const WSUB_U32: u32 = 1u32.wrapping_sub(2u32)\n"
+        "const WMUL_U32: u32 = 2u32.wrapping_mul(3u32)\n"
+        "const WMUL_OVF: u32 = 0x10000u32.wrapping_mul(0x10000u32)\n"
+        "const WADD_I32: i32 = 2147483647i32.wrapping_add(1i32)\n"
+        "const WSUB_I32: i32 = (-2147483648i32).wrapping_sub(1i32)\n"
+        "const WMUL_I8: i8 = (-128i8).wrapping_mul(-1i8)\n"
+        "const SADD_U32: u32 = 0xFFFFFFFFu32.saturating_add(1u32)\n"
+        "const SSUB_U32: u32 = 0u32.saturating_sub(1u32)\n"
+        "const SADD_I32: i32 = 2147483647i32.saturating_add(10i32)\n"
+        "const SSUB_I32: i32 = (-2147483648i32).saturating_sub(10i32)\n"
+        "const ABS_NEG: i32 = (-5i32).abs()\n"
+        "const ABS_POS: i32 = 5i32.abs()\n"
+        "const ABS_ZERO: i32 = 0i32.abs()\n"
+        "const ABS_PREC: i32 = -5i32.abs()\n"
+        "const CHAINED: u32 = 1u32.wrapping_add(2u32).wrapping_mul(3u32)\n"
+        "const CAST_RECV: u32 = (1 as u32).wrapping_sub(2u32)\n"
+        "const WRONG: u32 = 1u32.wrapping_add(2u32)\n"
+        "const UNTYPED: u32 = 1.wrapping_add(2)\n"
+        "const UNTYPED_ABS: i32 = (-5).abs()\n"
+        "const MIN_ABS: i32 = (-2147483648i32).abs()\n"
+        "const MIN_I8_ABS: i8 = (-128i8).abs()\n"
+        "const UNSIGNED_ABS: u32 = 5u32.abs()\n"
+        "const TYPE_MISMATCH: u32 = 1u32.wrapping_add(2i32)\n"
+        "const OUT_OF_RANGE_ARG: u8 = 1u8.wrapping_add(300)\n"
+        "const UNKNOWN_METHOD: u32 = 1u32.unknown_method(2u32)\n"
+        "const BAD_ARITY: u32 = 1u32.wrapping_add()\n"
+        "const BAD_ABS_ARITY: i32 = (-5i32).abs(1i32)\n"
+    )
+    code, out = check(tmp_path, bindings, tmp_path / "x.h")
+    assert (
+        code,
+        [e["constant"] for e in out["correct"]],
+        [e["constant"] for e in out["incorrect"]],
+        [e["constant"] for e in out["unchecked"]],
+    ) == (
+        1,
+        [
+            "WADD_U32",
+            "WADD_OVF",
+            "WSUB_U32",
+            "WMUL_U32",
+            "WMUL_OVF",
+            "WADD_I32",
+            "WSUB_I32",
+            "WMUL_I8",
+            "SADD_U32",
+            "SSUB_U32",
+            "SADD_I32",
+            "SSUB_I32",
+            "ABS_NEG",
+            "ABS_POS",
+            "ABS_ZERO",
+            "ABS_PREC",
+            "CHAINED",
+            "CAST_RECV",
+        ],
+        ["WRONG"],
+        [
+            "UNTYPED",
+            "UNTYPED_ABS",
+            "MIN_ABS",
+            "MIN_I8_ABS",
+            "UNSIGNED_ABS",
+            "TYPE_MISMATCH",
+            "OUT_OF_RANGE_ARG",
+            "UNKNOWN_METHOD",
+            "BAD_ARITY",
+            "BAD_ABS_ARITY",
+        ],
+    ), out

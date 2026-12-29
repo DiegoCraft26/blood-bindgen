@@ -456,7 +456,7 @@ _INT_TYPES: dict[str, tuple[int, bool]] = {
 }
 
 _INT_TOKEN = re.compile(
-    r"\s*(<<|>>|[|&^+\-*/%~()]|\b(?:as|true|false)\b|\b(?:[iu](?:8|16|32|64|size))\b"
+    r"\s*(<<|>>|[|&^+\-*/%~()]|\.\s*[A-Za-z_]\w*|\b(?:as|true|false)\b|\b(?:[iu](?:8|16|32|64|size))\b"
     r"|(?:0[xX][\da-fA-F_]+|0[oO][0-7_]+|0[bB][01_]+|\d[\d_]*)(?:([iu])(8|16|32|64|size))?)"
 )
 
@@ -468,10 +468,18 @@ def _wrap_int(val: int, bits: int, signed: bool) -> int:
     return wrapped
 
 
+def _merge_int_type(lhs: str | None, rhs: str | None) -> str | None:
+    if lhs is None:
+        return rhs
+    if rhs is None or lhs == rhs:
+        return lhs
+    return None
+
+
 def _eval_int_expr(text: str) -> int | None:
-    """Safely evaluate constant integer expressions with bitwise, shift, add/sub, unary ~/-, and `as` casts."""
+    """Safely evaluate constant integer expressions with operators, `as` casts, and typed integer methods."""
     pos, n = 0, len(text)
-    toks: list[tuple[str, int | str | None, int | None]] = []
+    toks: list[tuple[str, int | str | None, str | None]] = []
     while pos < n:
         if text[pos:].isspace():
             break
@@ -482,6 +490,8 @@ def _eval_int_expr(text: str) -> int | None:
         pos = m.end()
         if raw in ("<<", ">>", "|", "&", "^", "+", "-", "*", "/", "%", "~", "(", ")", "as"):
             toks.append((raw, None, None))
+        elif raw.startswith("."):
+            toks.append(("METHOD", raw[1:].lstrip(), None))
         elif raw in ("true", "false"):
             toks.append(("BOOL", int(raw == "true"), None))
         elif raw in _INT_TYPES:
@@ -494,10 +504,8 @@ def _eval_int_expr(text: str) -> int | None:
                 val = int(digits, base)
             except ValueError:
                 return None
-            unsigned_bits: int | None = None
-            if signed_ch and signed_ch.lower() == "u":
-                unsigned_bits = _INT_TYPES["usize"][0] if width_s == "size" else int(width_s)
-            toks.append(("NUM", val, unsigned_bits))
+            int_type = f"{signed_ch.lower()}{width_s}" if signed_ch and width_s else None
+            toks.append(("NUM", val, int_type))
     if not toks:
         return None
     idx = 0
@@ -505,35 +513,35 @@ def _eval_int_expr(text: str) -> int | None:
     def peek() -> str | None:
         return toks[idx][0] if idx < len(toks) else None
 
-    def parse_or() -> tuple[int, int | None]:
-        val, ub = parse_xor()
+    def parse_or() -> tuple[int, str | None]:
+        val, ty = parse_xor()
         while peek() == "|":
             nonlocal idx
             idx += 1
-            rv, rub = parse_xor()
-            val, ub = val | rv, ub or rub
-        return val, ub
+            rv, rty = parse_xor()
+            val, ty = val | rv, _merge_int_type(ty, rty)
+        return val, ty
 
-    def parse_xor() -> tuple[int, int | None]:
-        val, ub = parse_and()
+    def parse_xor() -> tuple[int, str | None]:
+        val, ty = parse_and()
         while peek() == "^":
             nonlocal idx
             idx += 1
-            rv, rub = parse_and()
-            val, ub = val ^ rv, ub or rub
-        return val, ub
+            rv, rty = parse_and()
+            val, ty = val ^ rv, _merge_int_type(ty, rty)
+        return val, ty
 
-    def parse_and() -> tuple[int, int | None]:
-        val, ub = parse_shift()
+    def parse_and() -> tuple[int, str | None]:
+        val, ty = parse_shift()
         while peek() == "&":
             nonlocal idx
             idx += 1
-            rv, rub = parse_shift()
-            val, ub = val & rv, ub or rub
-        return val, ub
+            rv, rty = parse_shift()
+            val, ty = val & rv, _merge_int_type(ty, rty)
+        return val, ty
 
-    def parse_shift() -> tuple[int, int | None]:
-        val, ub = parse_add()
+    def parse_shift() -> tuple[int, str | None]:
+        val, ty = parse_add()
         while peek() in ("<<", ">>"):
             nonlocal idx
             op = toks[idx][0]
@@ -542,26 +550,26 @@ def _eval_int_expr(text: str) -> int | None:
             if not (0 <= rv < 64):
                 raise ValueError  # shift out of range
             val = (val << rv) if op == "<<" else (val >> rv)
-        return val, ub
+        return val, ty
 
-    def parse_add() -> tuple[int, int | None]:
-        val, ub = parse_mul()
+    def parse_add() -> tuple[int, str | None]:
+        val, ty = parse_mul()
         while peek() in ("+", "-"):
             nonlocal idx
             op = toks[idx][0]
             idx += 1
-            rv, rub = parse_mul()
+            rv, rty = parse_mul()
             val = (val + rv) if op == "+" else (val - rv)
-            ub = ub or rub
-        return val, ub
+            ty = _merge_int_type(ty, rty)
+        return val, ty
 
-    def parse_mul() -> tuple[int, int | None]:
-        val, ub = parse_cast()
+    def parse_mul() -> tuple[int, str | None]:
+        val, ty = parse_cast()
         while peek() in ("*", "/", "%"):
             nonlocal idx
             op = toks[idx][0]
             idx += 1
-            rv, rub = parse_cast()
+            rv, rty = parse_cast()
             if op == "*":
                 val = val * rv
             else:
@@ -571,58 +579,111 @@ def _eval_int_expr(text: str) -> int | None:
                 if (val < 0) ^ (rv < 0):
                     q = -q
                 val = q if op == "/" else val - q * rv
-            ub = ub or rub
-        return val, ub
+            ty = _merge_int_type(ty, rty)
+        return val, ty
 
-    def parse_cast() -> tuple[int, int | None]:
+    def parse_cast() -> tuple[int, str | None]:
         nonlocal idx
         if peek() == "BOOL":
             val: int = toks[idx][1]  # type: ignore[assignment]
-            ub: int | None = None
+            ty: str | None = None
             idx += 1
             if peek() != "as":
                 raise ValueError  # bool requires `as <int>`
         else:
-            val, ub = parse_unary()
+            val, ty = parse_unary()
         while peek() == "as":
             idx += 1
             if peek() != "TYPE":
                 raise ValueError  # expected integer type after `as`
-            bits, signed = _INT_TYPES[toks[idx][1]]  # type: ignore[index]
+            target_ty: str = toks[idx][1]  # type: ignore[assignment]
+            bits, signed = _INT_TYPES[target_ty]
             idx += 1
             val = _wrap_int(val, bits, signed)
-            ub = None if signed else bits
-        return val, ub
+            ty = target_ty
+        return val, ty
 
-    def parse_unary() -> tuple[int, int | None]:
+    def parse_unary() -> tuple[int, str | None]:
         nonlocal idx
         if peek() == "~":
             idx += 1
-            val, ub = parse_unary()
-            return (((~val) & ((1 << ub) - 1)) if ub else ~val), ub
+            val, ty = parse_unary()
+            if ty is not None:
+                bits, signed = _INT_TYPES[ty]
+                if not signed:
+                    return (~val) & ((1 << bits) - 1), ty
+            return ~val, ty
         if peek() == "-":
             idx += 1
-            val, ub = parse_unary()
-            return -val, ub
+            val, ty = parse_unary()
+            return -val, ty
         if peek() == "+":
             idx += 1
             return parse_unary()
-        return parse_primary()
+        return parse_postfix()
 
-    def parse_primary() -> tuple[int, int | None]:
+    def parse_postfix() -> tuple[int, str | None]:
+        nonlocal idx
+        val, ty = parse_primary()
+        while peek() == "METHOD":
+            method = toks[idx][1]
+            idx += 1
+            if peek() != "(":
+                raise ValueError  # expected `(` after method name
+            idx += 1
+            if method == "abs":
+                if peek() != ")":
+                    raise ValueError  # abs() takes no arguments
+                idx += 1
+                if ty is None:
+                    raise ValueError
+                bits, signed = _INT_TYPES[ty]
+                if not signed:
+                    raise ValueError
+                lo, hi = -(1 << (bits - 1)), (1 << (bits - 1)) - 1
+                if not (lo < val <= hi):
+                    raise ValueError
+                val = abs(val)
+            elif method in ("wrapping_add", "wrapping_sub", "wrapping_mul", "saturating_add", "saturating_sub"):
+                arg_val, arg_ty = parse_or()
+                if peek() != ")":
+                    raise ValueError  # expected `)` after method argument
+                idx += 1
+                if ty is None or (arg_ty is not None and arg_ty != ty):
+                    raise ValueError
+                bits, signed = _INT_TYPES[ty]
+                lo = -(1 << (bits - 1)) if signed else 0
+                hi = (1 << (bits - 1)) - 1 if signed else (1 << bits) - 1
+                if not (lo <= val <= hi) or not (lo <= arg_val <= hi):
+                    raise ValueError
+                if method == "wrapping_add":
+                    val = _wrap_int(val + arg_val, bits, signed)
+                elif method == "wrapping_sub":
+                    val = _wrap_int(val - arg_val, bits, signed)
+                elif method == "wrapping_mul":
+                    val = _wrap_int(val * arg_val, bits, signed)
+                elif method == "saturating_add":
+                    val = max(lo, min(hi, val + arg_val))
+                else:
+                    val = max(lo, min(hi, val - arg_val))
+            else:
+                raise ValueError  # unsupported method
+        return val, ty
+
+    def parse_primary() -> tuple[int, str | None]:
         nonlocal idx
         t = peek()
         if t == "NUM":
-            _, val, ub = toks[idx]
+            _, val, ty = toks[idx]
             idx += 1
-            return val, ub  # type: ignore[return-value]
+            return val, ty  # type: ignore[return-value]
         if t == "(":
             idx += 1
-            val, ub = parse_or()
+            val, ty = parse_or()
             if peek() != ")":
                 raise ValueError  # unclosed parenthesis
             idx += 1
-            return val, ub
+            return val, ty
         raise ValueError  # unexpected token
 
     try:
