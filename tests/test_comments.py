@@ -440,3 +440,29 @@ def test_section_headings():
         )
         == "## Overview\n```c\n@section raw Raw\n```"
     )
+
+
+def test_anchor_and_headerfile_metadata_dropped():
+    assert comments.translated(
+        [
+            "@headerfile foo.h",
+            "\\headerfile bar.h",
+            "@anchor my_id",
+            "\\anchor other_id",
+            "API docs.",
+        ]
+    ) == ["API docs."]
+    assert (
+        comments.clean(
+            [
+                "@headerfile foo.h",
+                "@anchor my_id",
+                "API docs.",
+                "@code",
+                "@headerfile inside.h",
+                "@anchor inside_id",
+                "@endcode",
+            ]
+        )
+        == "API docs.\n```c\n@headerfile inside.h\n@anchor inside_id\n```"
+    )
