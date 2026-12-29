@@ -397,7 +397,7 @@ def test_comment(source, expected, tmp_path):
         ("Use TAG italic and TAG hyphen-ated.", "Use *italic* and *hyphen-ated*."),
         ("TAG italic", "*italic*"),
         ("Contact userTAG.example or wordTAG untouched.", "Contact userTAG.example or wordTAG untouched."),
-        ("TAGnclude stays plain, as does bare TAG.", "TAGnclude stays plain, as does bare TAG."),
+        ("TAGfoo stays plain, as does bare TAG.", "TAGfoo stays plain, as does bare TAG."),
         ("`TAG literal` then TAG italic.", "`TAG literal` then *italic*."),
         ("`keep TAG literal` then TAG italic.", "`keep TAG literal` then *italic*."),
         ("``keep ` TAG literal`` then TAG italic.", "``keep ` TAG literal`` then *italic*."),
@@ -465,4 +465,33 @@ def test_anchor_and_headerfile_metadata_dropped():
             ]
         )
         == "API docs.\n```c\n@headerfile inside.h\n@anchor inside_id\n```"
+    )
+
+
+def test_doxygen_include_snippet_and_test_metadata_dropped_but_kept_in_code():
+    assert comments.translated(
+        [
+            "@include ex.c",
+            r"\include more.c",
+            "@snippet ex.c example",
+            r"\snippet more.c another_example",
+            "@test check_foo",
+            r"\test check_bar",
+            "API docs.",
+        ]
+    ) == ["API docs."]
+    assert (
+        comments.clean(
+            [
+                "Summary.",
+                "@include outside.c",
+                "@code",
+                "@include inside.c",
+                "@snippet sample.c block",
+                "@test raw_example",
+                "@endcode",
+                "More docs.",
+            ]
+        )
+        == "Summary.\n```c\n@include inside.c\n@snippet sample.c block\n@test raw_example\n```\nMore docs."
     )
