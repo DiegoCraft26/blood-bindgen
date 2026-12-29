@@ -41,6 +41,12 @@ def arguments(argv):
     g.add_argument("--name", required=True, help="Blood namespace of the package")
     g.add_argument("--lib", **many, help="library to link (repeatable)")
     g.add_argument("--allow", **many, metavar="GLOB", help="bind only matching names, from any header (repeatable)")
+    g.add_argument(
+        "--exclude",
+        **many,
+        metavar="GLOB",
+        help="skip matching C names, overriding --allow (repeatable)",
+    )
     preprocessor(g)
     fix = many | {"metavar": "FUNCTION.PARAM"}
     g.add_argument("--pointer", **fix, help="pass as C's own pointer (glob, repeatable)")
@@ -74,7 +80,9 @@ def read(options: dict, docs: bool = True):
     given = [options[k] for k in ("header", "allow", "include", "define", "before")]
     overrides = [options.get(k, []) for k in ("pointer", "array")]
     package = options["name"] if options.get("wrap") else None
-    reader = module("header").Reader(*given, package, *overrides, options.get("variadic", []))
+    reader = module("header").Reader(
+        *given, package, *overrides, options.get("variadic", []), options.get("exclude", [])
+    )
     return reader, reader.read(docs)
 
 
@@ -142,6 +150,9 @@ def generate(a) -> dict:
     for pattern in dict.fromkeys(a.allow):
         if pattern not in reader.used:
             print(f"blood-bindgen: --allow {pattern!r} matches nothing", file=sys.stderr)
+    for pattern in dict.fromkeys(a.exclude):
+        if pattern not in reader.excluded_used:
+            print(f"blood-bindgen: --exclude {pattern!r} matches nothing", file=sys.stderr)
     if not a.lib and lib.functions:
         print("blood-bindgen: no --lib, so the package links no library (only libc is there)", file=sys.stderr)
     files, report = blood.package(a.name, reader.header, reader.cflags, a.lib, lib)
@@ -156,7 +167,7 @@ def verify(a) -> dict:
         options = json.loads((folder / "report.json").read_text())["options"]
         header = pathlib.Path(options["header"])
         lists = [options[k] for k in ("lib", "allow", "include", "define", "before")]
-        lists += [options.get(k, []) for k in ("pointer", "array", "variadic", "folders")]
+        lists += [options.get(k, []) for k in ("exclude", "pointer", "array", "variadic", "folders")]
         texts = itertools.chain([options["name"]], *lists)
         if not all(isinstance(x, list) for x in lists) or not all(isinstance(x, str) for x in texts):
             raise TypeError("an option has the wrong type")

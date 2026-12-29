@@ -288,6 +288,33 @@ def test_nothing_to_bind_exits_2(source, args, tmp_path):
     assert (code, out["error"]) == (2, "nothing to bind") and "--allow" in out["fix"], out
 
 
+def test_exclude_glob_overrides_allow_and_warns_unmatched(tmp_path):
+    (tmp_path / "case.h").write_text("int keep_me(void);\nint legacy_one(void);\nint legacy_two(void);\n")
+    code, _, err = cli(
+        "generate",
+        "case.h",
+        "--name",
+        "case",
+        "-o",
+        "out",
+        "--allow",
+        "*",
+        "--exclude",
+        "legacy_*",
+        "--exclude",
+        "missing_*",
+        cwd=tmp_path,
+    )
+    assert code == 0, err
+    generated_text = (tmp_path / "out/src/ffi.blood").read_text()
+    assert "fn keep_me(" in generated_text
+    assert "fn legacy_one(" not in generated_text
+    assert "fn legacy_two(" not in generated_text
+    assert "--exclude 'missing_*' matches nothing" in err
+    report = json.loads((tmp_path / "out/report.json").read_text())
+    assert report["options"]["exclude"] == ["legacy_*", "missing_*"]
+
+
 @needs_blood
 def test_enum_constants_fit_enum_parameters(tmp_path):
     text, _ = generated(

@@ -120,6 +120,7 @@ class Reader:
         pointers: list[str] = (),
         arrays: list[str] = (),
         variadic: list[str] = (),
+        exclude: list[str] = (),
     ):
         if not os.path.isfile(header):
             raise Failure(
@@ -132,6 +133,8 @@ class Reader:
             raise Failure("unusable header path", "rename it: no quotes or line breaks", [repr(p) for p in bad])
         self.allow = allow
         self.used: set[str] = set()  # the patterns of `allow` that match something
+        self.exclude = exclude
+        self.excluded_used: set[str] = set()  # the patterns of `exclude` that match something
         self.package = package  # set by --wrap
         # `function.parameter` globs, from --pointer and --array.
         self.overrides = [(x, how) for how, globs in (("array", arrays), ("pointer", pointers)) for x in globs]
@@ -224,6 +227,11 @@ class Reader:
 
     def allowed(self, c) -> bool:
         """Without --allow: only what the header itself declares, not what it includes."""
+        if self.exclude:
+            excluded = [p for p in self.exclude if fnmatch.fnmatchcase(c.spelling, p)]
+            if excluded:
+                self.excluded_used.update(excluded)
+                return False
         if self.allow:
             found = [p for p in self.allow if fnmatch.fnmatchcase(c.spelling, p)]
             self.used.update(found)
