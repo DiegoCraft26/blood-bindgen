@@ -123,6 +123,16 @@ def test_fail_on_unchecked_exits_nonzero(tmp_path):
     assert lines[-1] == "1 correct, 0 incorrect, 1 unchecked"
 
 
+def test_failure_takes_precedence_over_warning(tmp_path):
+    (tmp_path / "x.h").write_text("int f(int a);\n")
+    (tmp_path / "x.blood").write_text("extern service L {\n    fn h()\n}\n")
+    env = {"FAIL_ON_UNCHECKED": "true", "WARN_ON_UNCHECKED": "true"}
+    code, lines = step(tmp_path, "x.blood", extra_env=env)
+    assert code == 1
+    assert lines[0].startswith("::error file=x.blood,line=2::L.h: "), lines
+    assert not any(line.startswith("::warning") for line in lines)
+
+
 def test_check_format_text_and_default_json(tmp_path):
     (tmp_path / "x.h").write_text("int f(int a);\nint g(int a);\n")
     (tmp_path / "x.blood").write_text(

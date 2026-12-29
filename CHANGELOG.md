@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `check` evaluates floating-point arithmetic constant expressions like `1.0 / 2.0` and `2.0 * 3.0` (by
+  @nikhiljangid120).
+- `generate` translates Doxygen `@section`, `@subsection`, and `@subsubsection` to Markdown headings (by @zgndia).
+- `generate` translates Doxygen `@i`/`\i` to italics and leaves italic commands inside code spans unchanged (by @mzbgq29-ui).
 - The GitHub Action marks allowed unchecked entries in `GITHUB_STEP_SUMMARY` (by @nikhiljangid120).
 - `check` ignores trailing semicolons on `const` declarations (by @a83554350-ship-it).
 - `check` evaluates parenthesized floating-point constants like `(1.5)` and `-(1.5)` (by @Alexander683).
@@ -18,6 +22,7 @@
   @Alexander683).
 - The GitHub Action keeps its JSON format and failure options when `args` contains `--` (by @binaryguru101).
 - The GitHub Action no longer fails a passing check when `args` has `--format text` (by @Alexander683).
+- The Action reports errors when both `fail-on-unchecked` and `warn-on-unchecked` are enabled (by @binaryguru101).
 - With `fail-on-unchecked`, the Action marks each unchecked entry, and the step summary lists them (by @rajatkolhapure).
 
 ## 0.5.0
