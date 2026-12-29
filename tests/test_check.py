@@ -119,6 +119,16 @@ def test_struct_pairs_can_be_chosen(tmp_path):
     assert code == 0 and out["correct"][0]["matched_by"] == "--struct", out
 
 
+def test_fail_on_unchecked_is_opt_in(tmp_path):
+    lone = "@repr(C) pub struct Thing { a: f32, b: f32 }"
+    code, out = check(tmp_path, lone)
+    assert code == 0 and out["ok"] and out["unchecked"]
+    code, strict = check(tmp_path, lone, HEADER, "--fail-on-unchecked")
+    assert code == 1 and not strict["ok"] and strict["unchecked"] == out["unchecked"]
+    code, matched = check(tmp_path, lone, HEADER, "--fail-on-unchecked", "--struct", "Thing=vec")
+    assert code == 0 and matched["ok"] and not matched["unchecked"]
+
+
 def test_usage_errors(tmp_path):
     for bindings, args, error in [
         ("fn f() {}", [], "nothing to check"),

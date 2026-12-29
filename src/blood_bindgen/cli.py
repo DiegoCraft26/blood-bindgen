@@ -58,6 +58,7 @@ def arguments(argv):
     c.add_argument("bindings", nargs="+", metavar="BINDINGS", help="a Blood file, or a folder with them")
     preprocessor(c)
     c.add_argument("--struct", **many, metavar="BLOOD=C", help="pair two structs (repeatable)")
+    c.add_argument("--fail-on-unchecked", action="store_true", help="fail if any declaration is unchecked")
     c.add_argument("--std", help="language standard of HEADER, such as c++20 or c23")
     return parser.parse_args(argv)
 
@@ -180,7 +181,10 @@ def verify(a) -> dict:
 
 def check(a) -> dict:
     pkg_config(a)
-    return module("check").check(a.header, a.bindings, a.include, a.define, a.before, a.struct, a.std)
+    report = module("check").check(a.header, a.bindings, a.include, a.define, a.before, a.struct, a.std)
+    if a.fail_on_unchecked and report["unchecked"]:
+        report["ok"] = False
+    return report
 
 
 def say(stream, *lines: str) -> bool:
@@ -198,7 +202,7 @@ def main(argv=None):
     try:
         a = arguments(argv)
         result = {"generate": generate, "verify": verify, "check": check}[a.command](a)
-        code = 1 if a.command == "check" and result["incorrect"] else 0
+        code = 1 if a.command == "check" and not result["ok"] else 0
     except Failure as e:
         code, result = e.code, {"ok": False, "error": e.error, "details": e.details, "fix": e.fix}
     except KeyboardInterrupt:
