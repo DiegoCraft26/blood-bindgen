@@ -355,7 +355,7 @@ def translated(lines: list[str]) -> list[str]:
     for line in lines:
         indent = line[: len(line) - len(line.lstrip())]
         parts, start = [], 0
-        for m in re.finditer(rf"\s+(?=[@\\](t?param|retval|{'|'.join(TITLED)})\b)", line):
+        for m in re.finditer(rf"\s+(?=[@\\](t?param|retval|li|{'|'.join(TITLED)})\b)", line):
             before = line[: m.start()]
             if not re.search(r"[A-Za-z0-9]", before):
                 # A bullet alone before the command, as in `* @param s ...`:
@@ -378,7 +378,7 @@ def translated(lines: list[str]) -> list[str]:
         if RULE.fullmatch(line.strip()):
             line = ""
         line = re.sub(r"^(\s*)[@\\](?:brief|short)\s+", r"\1", line)
-        line = re.sub(r"^(\s*)[@\\](?:li|[\w\\]li)\b\s*", r"\1- ", line)
+        line = re.sub(r"^(\s*)[@\\]li\b\s+", r"\1- ", line)
         line = re.sub(r"^(\s*)[@\\]t?param(?:\s*\[[\w, ]+\])?\s+(\w+(?:,\w+)*|\.\.\.)\s+(?=\S)", r"\1`\2`: ", line)
         line = re.sub(r"^(\s*)[@\\]retval\s+(?:#|::)?([^\s:]+):?$", r"\1Returns `\2`", line)
         line = re.sub(r"^(\s*)[@\\]retval\s+(?:#|::)?([^\s:]+):?\s+", r"\1Returns `\2`: ", line)

@@ -124,6 +124,10 @@ CASES = {
         "/** Access @p ctx->fd or @p cfg.flags. See \\c a->b.c, then @c x. */\nint read_fd(void *ctx);\n",
         {"read_fd": "Access `ctx->fd` or `cfg.flags`. See `a->b.c`, then `x`."},
     ),
+    "doxygen_list_items": (
+        "/** Supported modes:\n * @li read mode\n * \\li write mode\n */\nint set_mode(int mode);\n",
+        {"set_mode": "Supported modes:\n- read mode\n- write mode"},
+    ),
     "midline_deprecated": (
         "/** Divides. \\deprecated use div2 */\nint f(int a);\n",
         {"f": "Divides.\nDeprecated: use div2"},
