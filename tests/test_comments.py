@@ -155,8 +155,8 @@ CASES = {
         " * @bug Fails on empty input.\n * @todo Support UTF-16.\n */\nint open_stream(const char *path);\n",
         {
             "open_stream": "Opens a stream.\nPrecondition: path != NULL\n"
-            "Postcondition: returns a valid handle or NULL\nThrows: EINVAL on invalid path\nThrows: ENOMEM when out of memory\n"
-            "Bug: Fails on empty input.\nTodo: Support UTF-16."
+            "Postcondition: returns a valid handle or NULL\nThrows: EINVAL on invalid path\n"
+            "Throws: ENOMEM when out of memory\nBug: Fails on empty input.\nTodo: Support UTF-16."
         },
     ),
     "midline_contract_tags": (
