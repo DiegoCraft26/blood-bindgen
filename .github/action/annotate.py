@@ -18,7 +18,7 @@ def annotation(level: str, entry: dict, text: str) -> str:
 
 
 def name(entry: dict) -> str:
-    return entry.get("function") or entry.get("struct") or entry["constant"]
+    return entry.get("function") or entry.get("struct") or entry.get("enum") or entry["constant"]
 
 
 def fail(text: str, code: int = 2):

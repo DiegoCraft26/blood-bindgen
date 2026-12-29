@@ -28,6 +28,17 @@ def test_a_wrong_declaration_is_marked(tmp_path):
     assert lines[2:] == ["1 correct, 1 incorrect, 1 unchecked"]
 
 
+def test_enums_are_named(tmp_path):
+    (tmp_path / "x.h").write_text("enum color { RED = 0, GREEN = 2 };\nenum shape { ROUND };\n")
+    (tmp_path / "x.blood").write_text("@repr(i32)\npub enum Color { Red = 0, Green = 1 }\npub enum Shape { Round }\n")
+    code, lines = step(tmp_path, "x.blood", "--struct 'Color=enum color' --struct 'Shape=enum shape'")
+    assert code == 1, lines
+    assert lines[0].startswith("::error file=x.blood,line="), lines
+    assert lines[0].endswith("::Color: enum Color: Green is 1 in Blood, GREEN is 2 in C"), lines
+    assert lines[1].startswith("not checked: Shape (x.blood:"), lines
+    assert lines[2:] == ["0 correct, 1 incorrect, 1 unchecked"]
+
+
 def test_an_error_is_shown(tmp_path):
     (tmp_path / "x.h").write_text("int f(int a);\n")
     code, lines = step(tmp_path, "nothing.blood")
