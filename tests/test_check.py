@@ -640,6 +640,30 @@ def test_a_chosen_struct_is_reported(tmp_path):
 
 
 @pytest.mark.parametrize(
+    "blood_ty, blood_expr, expected",
+    [
+        ("f64", "(1.5)", 1.5),
+        ("f64", "-(1.5)", -1.5),
+        ("f64", "+(1.5)", 1.5),
+        ("f64", "((1.5))", 1.5),
+        ("f32", "(1.5f32)", 1.5),
+        ("f32", "-(1.5f32)", -1.5),
+        ("f32", "+(1.5f32)", 1.5),
+        ("f32", "((1.5f32))", 1.5),
+    ],
+)
+def test_parenthesized_float_constants(blood_ty, blood_expr, expected):
+    from blood_bindgen.source import Tokens, typed
+
+    t = Tokens(blood_expr)
+    tokens = []
+    while t.peek():
+        tokens.append(t.take())
+    assert typed(tokens, blood_ty) == expected
+
+
+
+@pytest.mark.parametrize(
     "c",
     [
         "struct a { int x; }; struct b { float x; }; void f(const struct a *p); void g(const struct b *p);",
