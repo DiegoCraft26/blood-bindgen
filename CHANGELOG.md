@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `check` evaluates typed floating-point comparison constant expressions like `1.0f64 < 2.0f64` and `1.0f32 == 1.0f32`
+  (leaving untyped or mismatched-suffix comparisons unchecked).
 - `generate` drops Doxygen `@include`, `@snippet`, and `@test` metadata lines (by @drex11137-bot).
 - `check` evaluates `==` and `!=` between boolean constants. An unsupported operand of `&&` or `||` now leaves the
   expression unchecked even when the other operand determines the result (by @mmelika).

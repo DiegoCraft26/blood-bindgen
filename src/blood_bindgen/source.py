@@ -695,8 +695,20 @@ def _split_top_level_cmp(text: str) -> tuple[str, str, str] | None:
     return lhs, op, rhs
 
 
+_FLOAT_DOT_WS = re.compile(r"(?<=\w)\s*\.\s*(?=\w)")
+_FLOAT_EXP_WS = re.compile(
+    r"(\b(?:0[xX][\da-fA-F_]+(?:\.[\da-fA-F_]*)?[pP]|\d[\d_]*(?:\.\d[\d_]*)?[eE]))\s*([+-])\s*(\d)"
+)
+_INT_SUFFIX = re.compile(r"[iu](?:8|16|32|64|size)$", re.I)
+
+
+def _normalize_float_expr(text: str) -> str:
+    """Collapse spaces introduced by token joining inside float literals."""
+    return _FLOAT_EXP_WS.sub(r"\1\2\3", _FLOAT_DOT_WS.sub(".", text))
+
+
 def _eval_bool_expr(text: str) -> int | None:
-    """Evaluate logical operators, boolean equality and integer comparisons in constant expressions."""
+    """Evaluate logical operators, boolean equality, and integer or typed float comparisons in constant expressions."""
     text = text.strip()
     if not text:
         return None
@@ -706,10 +718,17 @@ def _eval_bool_expr(text: str) -> int | None:
         if parts is None:
             raise ValueError
         lhs_s, op, rhs_s = parts
-        lhs = _eval_int_expr(lhs_s)
-        rhs = _eval_int_expr(rhs_s)
-        if lhs is None and rhs is None and op in ("==", "!="):
-            lhs, rhs = parse_unary(lhs_s), parse_unary(rhs_s)
+        lhs: int | float | None = _eval_int_expr(lhs_s)
+        rhs: int | float | None = _eval_int_expr(rhs_s)
+        if lhs is None and rhs is None:
+            lhs_f = _eval_float_expr_typed(_normalize_float_expr(lhs_s))
+            rhs_f = _eval_float_expr_typed(_normalize_float_expr(rhs_s))
+            if lhs_f is not None or rhs_f is not None:
+                if lhs_f is None or rhs_f is None or lhs_f[1] is None or lhs_f[1] != rhs_f[1]:
+                    raise ValueError
+                lhs, rhs = lhs_f[0], rhs_f[0]
+            elif op in ("==", "!="):
+                lhs, rhs = parse_unary(lhs_s), parse_unary(rhs_s)
         if lhs is None or rhs is None:
             raise ValueError
         if op == "==":
@@ -787,11 +806,12 @@ def _eval_bool_expr(text: str) -> int | None:
         return None
 
 
-def _eval_float_expr(text: str) -> float | None:
-    """Safely evaluate floating-point arithmetic const expressions (`+`, `-`, `*`, `/`, parens)."""
+def _eval_float_expr_typed(text: str) -> tuple[float, str | None] | None:
+    """Safely evaluate floating-point arithmetic const expressions and track their explicit float suffix, if any."""
     pos, n = 0, len(text)
     toks: list[tuple[str, float | None]] = []
     saw_float = False
+    expr_suffix: str | None = None
     while pos < n:
         ch = text[pos]
         if ch.isspace():
@@ -802,6 +822,15 @@ def _eval_float_expr(text: str) -> float | None:
             pos += 1
             continue
         if m := NUMBER.match(text, pos):
+            raw = m.group(0)
+            if _INT_SUFFIX.search(raw):
+                return None
+            raw_lower = raw.lower()
+            lit_suffix = "f32" if raw_lower.endswith("f32") else "f64" if raw_lower.endswith("f64") else None
+            if lit_suffix is not None:
+                if expr_suffix is not None and expr_suffix != lit_suffix:
+                    return None
+                expr_suffix = lit_suffix
             digits = m[2].replace("_", "")
             is_hex_float = digits.lower().startswith("0x") and "p" in digits.lower()
             is_dec_float = digits[:2].lower() not in ("0x", "0o", "0b") and bool(m[4] or m[5])
@@ -819,6 +848,16 @@ def _eval_float_expr(text: str) -> float | None:
 
     idx = 0
 
+    def narrow(val: float) -> float:
+        if expr_suffix == "f32":
+            try:
+                val = struct_.unpack("<f", struct_.pack("<f", val))[0]
+            except (struct_.error, OverflowError):
+                raise ValueError from None
+        if not math.isfinite(val):
+            raise ValueError
+        return val
+
     def peek() -> str | None:
         return toks[idx][0] if idx < len(toks) else None
 
@@ -829,7 +868,7 @@ def _eval_float_expr(text: str) -> float | None:
             op = toks[idx][0]
             idx += 1
             rhs = parse_mul()
-            val = val + rhs if op == "+" else val - rhs
+            val = narrow(val + rhs if op == "+" else val - rhs)
         return val
 
     def parse_mul() -> float:
@@ -842,9 +881,9 @@ def _eval_float_expr(text: str) -> float | None:
             if op == "/":
                 if rhs == 0.0:
                     raise ValueError
-                val = val / rhs
+                val = narrow(val / rhs)
             else:
-                val = val * rhs
+                val = narrow(val * rhs)
         return val
 
     def parse_unary() -> float:
@@ -859,7 +898,7 @@ def _eval_float_expr(text: str) -> float | None:
         if t == "FLOAT":
             val = toks[idx][1]
             idx += 1
-            return val  # type: ignore[return-value]
+            return narrow(val)  # type: ignore[arg-type]
         if t == "(":
             idx += 1
             val = parse_add()
@@ -873,7 +912,13 @@ def _eval_float_expr(text: str) -> float | None:
         result = parse_add()
     except ValueError:
         return None
-    return result if idx == len(toks) else None
+    return (result, expr_suffix) if idx == len(toks) else None
+
+
+def _eval_float_expr(text: str) -> float | None:
+    """Safely evaluate floating-point arithmetic const expressions (`+`, `-`, `*`, `/`, parens)."""
+    res = _eval_float_expr_typed(text)
+    return res[0] if res is not None else None
 
 
 def literal(tokens: list[str]) -> int | float | str | None:
@@ -935,6 +980,12 @@ def _substitute_consts(items: list[str], env: dict[str, tuple[str, int | float]]
             ckind, cval = entry
             if ckind == "bool":
                 out.append("true" if cval else "false")
+            elif ckind in ("f32", "f64") and isinstance(cval, float) and math.isfinite(cval):
+                val_s = f"{cval}{ckind}"
+                if val_s.startswith("-"):
+                    out.extend(["(", val_s, ")"])
+                else:
+                    out.append(val_s)
             elif isinstance(cval, int) and cval < 0:
                 out.extend(["(", str(cval), ")"])
             else:

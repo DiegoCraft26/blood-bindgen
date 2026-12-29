@@ -2371,3 +2371,96 @@ def test_check_float_exponent_underscores(tmp_path):
         [],
         [],
     ), out
+
+
+def test_float_comparison_constants(tmp_path):
+    """Typed floating-point comparison const expressions are evaluated."""
+    (tmp_path / "x.h").write_text(
+        "#define LT_F32 1\n"
+        "#define LE_F32 1\n"
+        "#define GT_F32 0\n"
+        "#define GE_F32 1\n"
+        "#define EQ_F32 1\n"
+        "#define NE_F32 1\n"
+        "#define LT_F64 1\n"
+        "#define LE_F64 1\n"
+        "#define GT_F64 1\n"
+        "#define GE_F64 1\n"
+        "#define EQ_F64 1\n"
+        "#define NE_F64 1\n"
+        "#define ARITH_CMP 1\n"
+        "#define EXP_CMP 1\n"
+        "#define HEX_CMP 1\n"
+        "#define COMBO_AND 1\n"
+        "#define COMBO_OR 1\n"
+        "#define COMBO_NOT 1\n"
+        "#define BASE_F64 1.5\n"
+        "#define REF_CMP 1\n"
+        "#define WRONG 1\n"
+        "#define UNTYPED_LT 1\n"
+        "#define UNTYPED_EQ 1\n"
+        "#define HALF_TYPED 1\n"
+        "#define MISMATCH 1\n"
+        "#define MIXED_INT 1\n"
+    )
+    bindings = (
+        "const LT_F32: bool = 1.0f32 < 2.0f32\n"
+        "const LE_F32: bool = 1.0f32 <= 1.0f32\n"
+        "const GT_F32: bool = 1.0f32 > 2.0f32\n"
+        "const GE_F32: bool = 2.0f32 >= 2.0f32\n"
+        "const EQ_F32: bool = 1.5f32 == 1.5f32\n"
+        "const NE_F32: bool = 1.0f32 != 2.0f32\n"
+        "const LT_F64: bool = -2.0f64 < -1.0f64\n"
+        "const LE_F64: bool = 2.0f64 <= 2.0f64\n"
+        "const GT_F64: bool = 2.0f64 > 1.0f64\n"
+        "const GE_F64: bool = 2.0f64 >= 2.0f64\n"
+        "const EQ_F64: bool = 1.0f64 == 1.0f64\n"
+        "const NE_F64: bool = 1.0f64 != 2.0f64\n"
+        "const ARITH_CMP: bool = (1.0f64 + 2.0f64) == 3.0f64\n"
+        "const EXP_CMP: bool = 1.0e-2f64 < 1.0e+1f64\n"
+        "const HEX_CMP: bool = 0x1.8p0f64 == 1.5f64\n"
+        "const COMBO_AND: bool = 1.0f64 < 2.0f64 && 2.0f32 > 1.0f32\n"
+        "const COMBO_OR: bool = 2.0f64 < 1.0f64 || 1.0f32 == 1.0f32\n"
+        "const COMBO_NOT: bool = !(2.0f64 < 1.0f64)\n"
+        "const BASE_F64: f64 = 1.5\n"
+        "const REF_CMP: bool = BASE_F64 < 2.0f64\n"
+        "const WRONG: bool = 2.0f64 < 1.0f64\n"
+        "const UNTYPED_LT: bool = 1.0 < 2.0\n"
+        "const UNTYPED_EQ: bool = 1.0 == 1.0\n"
+        "const HALF_TYPED: bool = 1.0f64 < 2.0\n"
+        "const MISMATCH: bool = 1.0f32 == 1.0f64\n"
+        "const MIXED_INT: bool = 1.0f64 == 1i32\n"
+    )
+    code, out = check(tmp_path, bindings, tmp_path / "x.h")
+    assert (
+        code,
+        [e["constant"] for e in out["correct"]],
+        [e["constant"] for e in out["incorrect"]],
+        [e["constant"] for e in out["unchecked"]],
+    ) == (
+        1,
+        [
+            "LT_F32",
+            "LE_F32",
+            "GT_F32",
+            "GE_F32",
+            "EQ_F32",
+            "NE_F32",
+            "LT_F64",
+            "LE_F64",
+            "GT_F64",
+            "GE_F64",
+            "EQ_F64",
+            "NE_F64",
+            "ARITH_CMP",
+            "EXP_CMP",
+            "HEX_CMP",
+            "COMBO_AND",
+            "COMBO_OR",
+            "COMBO_NOT",
+            "BASE_F64",
+            "REF_CMP",
+        ],
+        ["WRONG"],
+        ["UNTYPED_LT", "UNTYPED_EQ", "HALF_TYPED", "MISMATCH", "MIXED_INT"],
+    ), out
