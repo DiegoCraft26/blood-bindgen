@@ -608,12 +608,23 @@ def literal(tokens: list[str]) -> int | float | str | None:
     if bits := re.fullmatch(r"std\.f(32|64)\.from_bits\(0x([\da-f_]+)(?:u32|u64)?\)", text):  # as `generate` writes it
         size = int(bits[1]) // 8
         return struct_.unpack({4: "<f", 8: "<d"}[size], int(bits[2].replace("_", ""), 16).to_bytes(size, "little"))[0]
-    if len(tokens) != 1 or (inside := quoted(text)) is None or text.startswith("r"):
+    if len(tokens) == 1 and (m := re.fullmatch(r"b'([^\\']|\\.)'|'([^\\']|\\.)'", text)):
+        inside = m[1] or m[2]
+    elif len(tokens) != 1 or (inside := quoted(text)) is None or text.startswith("r"):
         return inside if len(tokens) == 1 else None
+    else:
+        inside = None
+    if inside is None:
+        return None
     escapes = list(ESCAPE.finditer(inside))
     if any(m[3] and m[3] not in PLAIN or m[4] and m[4] != "$" for m in escapes):  # `${...}` is an expression
         return None
-    return ESCAPE.sub(lambda m: chr(int(m[1] or m[2], 16)) if m[1] or m[2] else PLAIN[m[3]] if m[3] else "$", inside)
+    val = ESCAPE.sub(lambda m: chr(int(m[1] or m[2], 16)) if m[1] or m[2] else PLAIN[m[3]] if m[3] else "$", inside)
+    if len(tokens) == 1 and text.startswith(("b'", "'")):
+        if len(val) != 1:
+            return None
+        return ord(val)
+    return val
 
 
 INTS_AND_FLOATS = ("i8", "u8", "i16", "u16", "i32", "u32", "i64", "u64", "isize", "usize", "f32", "f64")
