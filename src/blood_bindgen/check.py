@@ -464,6 +464,16 @@ class Checker:
                     detail += f"; did you mean {matches[0]}?"
                 raise Failure("unknown name in --struct", "pass --struct BloodStruct=CStruct", [detail])
         self.uses: dict[str, list] = {}  # Blood struct -> C records it stands for in signatures
+        self.pointer_uses: set[str] = set()  # Blood structs passed behind a single-object pointer
+        self.non_pointer_uses: set[str] = set()  # Blood structs passed by value or as an array
+        self.embedded: set[str] = set()  # Blood structs embedded by value in another @repr(C) struct or union
+        for s in structs.values():
+            if s.repr in ("C", UNION) or s.name in chosen:
+                for _, t in s.fields:
+                    while t.name == "[]":
+                        t = t.args[0]
+                    if t.name in structs:
+                        self.embedded.add(t.name)
         self.needed: list = []  # (Blood struct, C record) pairs that `settle` has to compare
         self.compared: dict = {}  # their results
         self.ours: set = set()  # Blood structs that C only sees as `void *`
@@ -693,7 +703,7 @@ class Checker:
             raise Wrong(f"{text(b)} takes {self.layout_of(b)[0]} bytes, C's {c.spelling} takes {c.get_size()}{hint}")
         self.value(b, c, bytes_ok, to_c)
 
-    def target(self, b: Type, c):
+    def target(self, b: Type, c, in_array: bool = False):
         """What a raw pointer points to."""
         c = c.get_canonical()
         if c.kind == T.VOID:
@@ -710,13 +720,16 @@ class Checker:
             self.declared(b)
             if b.name not in self.structs:
                 raise Wrong(f"Blood points to {text(b)}, C to {c.spelling}")
-            (self.stands_for if self.placeholder(b.name) else self.same_struct)(b.name, c)
+            if self.placeholder(b.name):
+                self.stands_for(b.name, c)
+            else:
+                self.same_struct(b.name, c, by_pointer=not in_array)
         elif c.kind in FUNCTION_TYPES:
             raise Unknown("pointer to a function")
         elif c.kind == T.CONSTANTARRAY and b.name == "[]" and b.extra is not None:
             if b.extra != c.element_count:
                 raise Wrong(f"Blood points to {text(b)}, C to {c.spelling}")
-            self.target(b.args[0], c.element_type)
+            self.target(b.args[0], c.element_type, in_array=True)
         else:
             self.element(b, c)
 
@@ -724,7 +737,7 @@ class Checker:
         """The first element of a global array."""
         if b.name != ("Ptr" if read_only(c) else "MutPtr") or len(b.args) != 1:
             raise Wrong(f"Blood has {text(b)}, C has {c.spelling}")
-        self.target(b.args[0], innermost(c)[0])
+        self.target(b.args[0], innermost(c)[0], in_array=True)
 
     def function_pointer(self, b: Type, c):
         c = c.get_canonical()
@@ -793,8 +806,9 @@ class Checker:
 
     # Structs
 
-    def same_struct(self, name: str, c):
+    def same_struct(self, name: str, c, *, by_pointer: bool = False):
         """`name` stands for the C record `c`, because a signature says so."""
+        (self.pointer_uses if by_pointer else self.non_pointer_uses).add(name)
         c = self.record(c)
         chosen = [self.chosen[name]] if name in self.chosen else []
         own = self.named(name) + chosen
@@ -953,6 +967,24 @@ class Checker:
             raise unknown
         return differences
 
+    def opaque_blob(self, s: source.Struct, c) -> bool:
+        """An @repr(C) struct of integer arrays that names no C member (used as an opaque buffer)."""
+        if s.repr != "C" or not s.fields or any(storage(*x) for x in s.fields):
+            return False
+        for _, t in s.fields:
+            if t.name != "[]" or t.extra is None or t.extra <= 0:
+                return False
+            elem = t.args[0]
+            while elem.name == "[]" and elem.extra is not None and elem.extra > 0:
+                elem = elem.args[0]
+            if elem.name not in SCALARS or SCALARS[elem.name][0] != "int":
+                return False
+        theirs = {norm(n) for n in c_names(c) if n and not PADDING.fullmatch(n)}
+        return not any(norm(f) in theirs for f, _ in s.fields)
+
+    def only_by_pointer(self, name: str) -> bool:
+        return name in self.pointer_uses and name not in self.non_pointer_uses and name not in self.embedded
+
     def compare(self, name: str, c) -> list[str]:
         """Differences between a Blood struct and a C record."""
         if c.get_declaration().get_definition() is None:
@@ -962,6 +994,15 @@ class Checker:
             raise Unknown(s.problem)
         if s.repr not in ("C", UNION):
             raise Unknown(f"{name} is not @repr(C)")
+        if not self.strict and self.only_by_pointer(name) and self.opaque_blob(s, c):
+            size, align, _ = self.layout_of(Type(name))
+            c_size, c_align = c.get_size(), c.get_align()
+            if c_size > 0 and c_align > 0 and size >= c_size and align >= c_align:
+                self.notes.append(
+                    f"{name} is an opaque buffer (size {size} align {align} for {c.spelling}, "
+                    f"size {c_size} align {c_align}): its members were not compared"
+                )
+                return []
         union = s.repr == UNION
         if is_union(c) != union:
             if not union and self.layout_of(Type(name))[:2] == (c.get_size(), c.get_align()):
@@ -1048,6 +1089,7 @@ class Checker:
     def lend(self, name: str, mode: str, c, pointee, const: bool):
         """`s: S` is `const S *`, `mut s: S` is `S *`, `move s: S` is `S`."""
         if mode == "move":
+            self.non_pointer_uses.add(name)
             if c.kind != T.RECORD:
                 raise Wrong(f"Blood passes {name} by value, C takes {c.spelling}")
             # Blood and clang may pass a union or a bit-field struct in other registers.
@@ -1055,7 +1097,7 @@ class Checker:
                 s = self.generated(c)
                 if not s or has_storage(self.reader.lib.structs, Record(s.name)):
                     raise Unknown(f"{c.spelling} by value: a union or bit-fields that are not safe to pass")
-            return self.same_struct(name, c)
+            return self.same_struct(name, c, by_pointer=False)
         kind = None if pointee is None else pointee.kind
         if kind == T.VOID:  # your own struct where C takes `void *`
             if mode != "mut" and not const:
@@ -1069,7 +1111,8 @@ class Checker:
             if kind is not None and self.layout_of(Type(name))[0] >= pointee.get_size():
                 raise Unknown(f"Blood passes a pointer to {name}, C takes {c.spelling}: they are not compared")
             raise Wrong(f"Blood passes a pointer to {name}, C takes {c.spelling}")
-        self.same_struct(name, pointee)
+        single_pointer = c.kind in C_POINTERS or (c.kind == T.CONSTANTARRAY and c.element_count == 1)
+        self.same_struct(name, pointee, by_pointer=single_pointer)
         if mode != "mut" and not const:
             raise read_only_loan(c)
 
@@ -1101,7 +1144,7 @@ class Checker:
                     raise Unknown(f"C takes {c.spelling}, and {text(element)} elements do not say what it holds")
                 if element.name not in self.structs:
                     raise Wrong(f"Blood passes {text(element)} elements, C takes {c.spelling}")
-                self.same_struct(element.name, pointee)
+                self.same_struct(element.name, pointee, by_pointer=False)
             else:
                 self.element(element, pointee, to_c=p.mode != "mut")
             if not p.flat:
@@ -1146,7 +1189,7 @@ class Checker:
             pointer = inner.name in ("Ptr", "MutPtr") and len(inner.args) == 1
             if not (self.strict or pointee.kind == T.CONSTANTARRAY) or not pointer:
                 raise Unknown(f"C array parameter {c.spelling}")
-            self.target(inner.args[0], c.element_type)
+            self.target(inner.args[0], c.element_type, in_array=True)
             if (inner.name == "MutPtr") == const:
                 raise Suspect(f"C takes {c.spelling}, and Blood has {text(b)}")
         elif c.kind in FUNCTION_TYPES:
