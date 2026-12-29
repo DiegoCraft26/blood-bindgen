@@ -146,3 +146,11 @@ def test_check_format_text_and_default_json(tmp_path):
     assert lines[0] == "x.blood:3: L.g: a: Blood has i64, C has int"
     assert lines[1].startswith("x.blood:4: L.h: unchecked (")
     assert lines[2] == "1 correct, 1 incorrect, 1 unchecked"
+
+
+def test_action_keeps_json_when_args_passes_format_text(tmp_path):
+    (tmp_path / "x.h").write_text("int f(int a);\n")
+    (tmp_path / "x.blood").write_text("extern service L {\n    fn f(a: i32) -> i32\n}\n")
+    for args in ("--format text", "--format=text"):
+        code, lines = step(tmp_path, "x.blood", args)
+        assert (code, lines) == (0, ["1 correct, 0 incorrect, 0 unchecked"]), (args, code, lines)

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The GitHub Action no longer fails a passing check when `args` has `--format text` (by @Alexander683).
+
 ## 0.5.0
 
 - `check` adds `--format text` for human-readable output (default remains `json`), evaluates hexadecimal float
