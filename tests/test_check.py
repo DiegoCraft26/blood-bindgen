@@ -640,6 +640,31 @@ def test_a_chosen_struct_is_reported(tmp_path):
 
 
 @pytest.mark.parametrize(
+    "blood_expr, expected",
+    [
+        ("!false", 1),
+        ("!true", 0),
+        ("!!true", 1),
+        ("true && false", 0),
+        ("true && true", 1),
+        ("false || true", 1),
+        ("false || false", 0),
+        ("!(true && false)", 1),
+        ("(false || true) && !false", 1),
+        ("true || false && false", 1),
+    ],
+)
+def test_boolean_const_expressions(blood_expr, expected):
+    from blood_bindgen.source import Tokens, typed
+
+    t = Tokens(blood_expr)
+    tokens = []
+    while t.peek():
+        tokens.append(t.take())
+    assert typed(tokens, "bool") == expected
+
+
+@pytest.mark.parametrize(
     "c",
     [
         "struct a { int x; }; struct b { float x; }; void f(const struct a *p); void g(const struct b *p);",

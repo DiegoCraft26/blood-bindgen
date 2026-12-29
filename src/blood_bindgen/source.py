@@ -632,10 +632,96 @@ def _eval_int_expr(text: str) -> int | None:
     return result if idx == len(toks) else None
 
 
+def _eval_bool_expr(text: str) -> int | None:
+    """Safely evaluate boolean constant expressions with `!`, `&&`, `||`, and parentheses."""
+    pos, n = 0, len(text)
+    toks: list[str] = []
+    while pos < n:
+        ch = text[pos]
+        if ch.isspace():
+            pos += 1
+            continue
+        if text.startswith("&&", pos):
+            toks.append("&&")
+            pos += 2
+            continue
+        if text.startswith("||", pos):
+            toks.append("||")
+            pos += 2
+            continue
+        if ch in "!()":
+            toks.append(ch)
+            pos += 1
+            continue
+        if text.startswith("true", pos) and (pos + 4 == n or not (text[pos + 4].isalnum() or text[pos + 4] == "_")):
+            toks.append("true")
+            pos += 4
+            continue
+        if text.startswith("false", pos) and (pos + 5 == n or not (text[pos + 5].isalnum() or text[pos + 5] == "_")):
+            toks.append("false")
+            pos += 5
+            continue
+        return None
+    if not toks:
+        return None
+
+    idx = 0
+
+    def peek() -> str | None:
+        return toks[idx] if idx < len(toks) else None
+
+    def parse_or() -> bool:
+        nonlocal idx
+        val = parse_and()
+        while peek() == "||":
+            idx += 1
+            rhs = parse_and()
+            val = val or rhs
+        return val
+
+    def parse_and() -> bool:
+        nonlocal idx
+        val = parse_unary()
+        while peek() == "&&":
+            idx += 1
+            rhs = parse_unary()
+            val = val and rhs
+        return val
+
+    def parse_unary() -> bool:
+        nonlocal idx
+        if peek() == "!":
+            idx += 1
+            return not parse_unary()
+        t = peek()
+        if t == "true":
+            idx += 1
+            return True
+        if t == "false":
+            idx += 1
+            return False
+        if t == "(":
+            idx += 1
+            val = parse_or()
+            if peek() != ")":
+                raise ValueError
+            idx += 1
+            return val
+        raise ValueError
+
+    try:
+        result = parse_or()
+    except ValueError:
+        return None
+    return int(result) if idx == len(toks) else None
+
+
 def literal(tokens: list[str]) -> int | float | str | None:
     text = "".join(tokens)
     if text in ("true", "false"):
         return int(text == "true")
+    if (bool_val := _eval_bool_expr(text)) is not None:
+        return bool_val
     if number := NUMBER.fullmatch(text):
         digits = number[2].replace("_", "")
         sign = -1 if number[1] == "-" else 1
