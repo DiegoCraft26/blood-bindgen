@@ -151,9 +151,24 @@ def test_check_format_text_and_default_json(tmp_path):
 def test_action_keeps_json_when_args_passes_format_text(tmp_path):
     (tmp_path / "x.h").write_text("int f(int a);\n")
     (tmp_path / "x.blood").write_text("extern service L {\n    fn f(a: i32) -> i32\n}\n")
-    for args in ("--format text", "--format=text"):
+    for args in ("--format text", "--format=text", "--", "--format text --"):
         code, lines = step(tmp_path, "x.blood", args)
         assert (code, lines) == (0, ["1 correct, 0 incorrect, 0 unchecked"]), (args, code, lines)
+
+
+def test_binding_after_separator(tmp_path):
+    (tmp_path / "x.h").write_text("int f(int a);\n")
+    (tmp_path / "x.blood").write_text("extern service L {\n    fn f(a: i32) -> i32\n}\n")
+    (tmp_path / "-other.blood").write_text("// extra bindings\n")
+    assert step(tmp_path, "x.blood", "-- -other.blood") == (0, ["1 correct, 0 incorrect, 0 unchecked"])
+
+
+def test_fail_on_unchecked_before_separator(tmp_path):
+    (tmp_path / "x.h").write_text("int f(int a);\n")
+    (tmp_path / "x.blood").write_text("extern service L {\n    fn h()\n}\n")
+    code, lines = step(tmp_path, "x.blood", "--", extra_env={"FAIL_ON_UNCHECKED": "true"})
+    assert code == 1
+    assert lines[0].startswith("::error file=x.blood,line=2::L.h: "), lines
 
 
 def test_action_allows_expected_unchecked_via_args(tmp_path):

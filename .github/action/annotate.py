@@ -72,23 +72,27 @@ def main():
         bindings, options = (shlex.split(os.environ[name]) for name in ("BINDINGS", "ARGS"))
     except ValueError as e:
         fail(f"usage error. {e} in `bindings` or `args`. Quote a name with a quote or a backslash in it")
+    # argparse treats everything after the separator as a binding path.
+    end = options.index("--") if "--" in options else len(options)
+    flags = options[:end]
+    fail_on_unchecked = (
+        os.environ.get("FAIL_ON_UNCHECKED", "").strip().lower() == "true" or "--fail-on-unchecked" in flags
+    )
+    if fail_on_unchecked and "--fail-on-unchecked" not in flags:
+        flags.append("--fail-on-unchecked")
     command = [
         sys.executable,
         "-P",
         "-m",
         "blood_bindgen",
         "check",
-        os.environ["HEADER"],
-        *bindings,
-        *options,
+        *flags,
         "--format",
         "json",
+        os.environ["HEADER"],
+        *bindings,
+        *options[end:],
     ]
-    fail_on_unchecked = (
-        os.environ.get("FAIL_ON_UNCHECKED", "").strip().lower() == "true" or "--fail-on-unchecked" in options
-    )
-    if fail_on_unchecked and "--fail-on-unchecked" not in options:
-        command.append("--fail-on-unchecked")
     r = subprocess.run(command, stdout=subprocess.PIPE, text=True)
     if not r.stdout.startswith("{"):  # `--help`, or libclang crashed
         fail(f"blood-bindgen check gave no result (exit code {r.returncode})")
