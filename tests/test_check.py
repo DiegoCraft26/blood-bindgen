@@ -2258,3 +2258,38 @@ def test_float_arithmetic_constants(tmp_path):
         [],
         ["DIV_ZERO"],
     ), out
+
+
+def test_int_comparison_constants(tmp_path):
+    (tmp_path / "x.h").write_text(
+        "#define SAME 1\n"
+        "#define GREATER 1\n"
+        "#define DIFF 0\n"
+        "#define NEQ 1\n"
+        "#define GE 1\n"
+        "#define LE 1\n"
+        "#define COMBO 1\n"
+        "#define BAD 1\n"
+    )
+    bindings = (
+        "const SAME: bool = 1i32 == 1i32\n"
+        "const GREATER: bool = 2i32 > 1i32\n"
+        "const DIFF: bool = 1i32 == 2i32\n"
+        "const NEQ: bool = 1i32 != 2i32\n"
+        "const GE: bool = 2u32 >= 2u32\n"
+        "const LE: bool = 1u32 <= 2u32\n"
+        "const COMBO: bool = 1i32 < 2i32 && 3i32 > 2i32\n"
+        "const BAD: bool = 1i32 > 2i32\n"
+    )
+    code, out = check(tmp_path, bindings, tmp_path / "x.h")
+    assert (
+        code,
+        [e["constant"] for e in out["correct"]],
+        [e["constant"] for e in out["incorrect"]],
+        out["unchecked"],
+    ) == (
+        1,
+        ["SAME", "GREATER", "DIFF", "NEQ", "GE", "LE", "COMBO"],
+        ["BAD"],
+        [],
+    ), out

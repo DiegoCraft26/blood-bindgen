@@ -3,6 +3,8 @@
 ## Unreleased
 
 - `generate` drops Doxygen `@copydoc`, `@cite`, and `@example` metadata lines (by @shubhansh13).
+- `check` evaluates integer comparison constant expressions like `1i32 == 1i32` and `2i32 > 1i32` (by
+  @nikhiljangid120).
 - `generate` drops Doxygen `@anchor` and `@headerfile` metadata lines (by @Song-d-s).
 - `generate` drops Doxygen `@relates`, `@memberof`, and `@overload` metadata lines (by @gravion-ux).
 - `check` evaluates floating-point arithmetic constant expressions like `1.0 / 2.0` and `2.0 * 3.0` (by
