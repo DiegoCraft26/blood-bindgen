@@ -380,7 +380,7 @@ def translated(lines: list[str]) -> list[str]:
         parts.append(line[start:])
         split += [parts[0], *(indent + part for part in parts[1:])]
     for line in split:
-        if re.match(r"\s*[@\\]ingroup\b", line):  # only says where Doxygen lists it
+        if re.match(r"\s*[@\\](?:ingroup|cond|endcond|parblock|endparblock)\b", line):  # only says where Doxygen lists it or group/wrapper markers
             continue
         if RULE.fullmatch(line.strip()):
             line = ""
