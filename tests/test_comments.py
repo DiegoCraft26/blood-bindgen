@@ -368,6 +368,12 @@ CASES = {
         "/** @code\n * @relates Foo\n * @endcode\n */\nint g(void);\n",
         {"f": "Summary.\nDetails.", "g": "```c\n@relates Foo\n```"},
     ),
+    "doxygen_include_snippet_test_markers_dropped": (
+        "/** Summary.\n * @include ex.c\n * \\include other.c\n * @snippet ex.c tag\n"
+        " * \\snippet ex.c other\n * @test check_foo\n * \\test check_bar\n * Docs.\n */\nint f(void);\n"
+        "/** @code\n * @include ex.c\n * @endcode\n */\nint g(void);\n",
+        {"f": "Summary.\nDocs.", "g": "```c\n@include ex.c\n```"},
+    ),
     "doxygen_copydoc_cite_example_markers_dropped": (
         "/** Summary.\n * @copydoc foo\n * \\copydoc bar()\n * @cite knuth1997\n"
         " * \\cite ref\n * @example ex.c\n * \\example demo/main.c\n * Docs.\n */\nint f(void);\n"
@@ -397,7 +403,7 @@ def test_comment(source, expected, tmp_path):
         ("Use TAG italic and TAG hyphen-ated.", "Use *italic* and *hyphen-ated*."),
         ("TAG italic", "*italic*"),
         ("Contact userTAG.example or wordTAG untouched.", "Contact userTAG.example or wordTAG untouched."),
-        ("TAGnclude stays plain, as does bare TAG.", "TAGnclude stays plain, as does bare TAG."),
+        ("TAGnvalid stays plain, as does bare TAG.", "TAGnvalid stays plain, as does bare TAG."),
         ("`TAG literal` then TAG italic.", "`TAG literal` then *italic*."),
         ("`keep TAG literal` then TAG italic.", "`keep TAG literal` then *italic*."),
         ("``keep ` TAG literal`` then TAG italic.", "``keep ` TAG literal`` then *italic*."),
