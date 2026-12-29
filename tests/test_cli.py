@@ -624,6 +624,7 @@ def test_check_allow_unchecked_globs_and_stale_warning(tmp_path):
     # Without --allow-unchecked, unchecked entries fail.
     code, out, r = cli(*base, cwd=tmp_path)
     assert code == 1 and not out["ok"] and len(out["unchecked"]) == 5 and r.stderr == "", out
+    assert all("allowed" not in e for e in out["unchecked"]), out
 
     # Repeatable globs matching function, struct, enum, and constant allow them and exit 0.
     allow_all = (
@@ -640,10 +641,12 @@ def test_check_allow_unchecked_globs_and_stale_warning(tmp_path):
     )
     code, out, r = cli(*base, *allow_all, cwd=tmp_path)
     assert code == 0 and out["ok"] and len(out["unchecked"]) == 5 and r.stderr == "", (out, r.stderr)
+    assert all(e.get("allowed") is True for e in out["unchecked"]), out
 
     # A new unchecked entry not covered by the patterns still exits 1.
     code, out, _ = cli(*base, *allow_all[:-2], cwd=tmp_path)
     assert code == 1 and not out["ok"], out
+    assert [e.get("constant") for e in out["unchecked"] if not e.get("allowed")] == ["HERE"], out
 
     # A pattern that matches nothing warns on stderr (deduplicated).
     code, out, r = cli(*base, *allow_all, "--allow-unchecked", "stale.*", "--allow-unchecked", "stale.*", cwd=tmp_path)

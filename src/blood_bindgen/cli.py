@@ -220,6 +220,7 @@ def check(a) -> dict:
         matched = [p for p in a.allow_unchecked if fnmatch.fnmatchcase(name, p)]
         if matched:
             used.update(matched)
+            entry["allowed"] = True
         else:
             remaining.append(entry)
     for pattern in dict.fromkeys(a.allow_unchecked):

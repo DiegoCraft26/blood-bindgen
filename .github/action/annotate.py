@@ -99,9 +99,9 @@ def main():
     for entry in out["incorrect"]:
         print(annotation("error", entry, f"{name(entry)}: {'; '.join(entry['differences'])}"))
     for entry in out["unchecked"]:
-        if warn_on_unchecked:
+        if not entry.get("allowed") and warn_on_unchecked:
             print(annotation("warning", entry, f"{name(entry)}: {entry['why']}"))
-        elif fail_on_unchecked:
+        elif not entry.get("allowed") and fail_on_unchecked:
             print(annotation("error", entry, f"{name(entry)}: {entry['why']}"))
         else:
             print(f"not checked: {name(entry)} ({entry['file']}:{entry['line']}): {entry['why']}")
