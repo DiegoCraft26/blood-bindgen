@@ -226,7 +226,7 @@ def test_omissions_are_reported(tmp_path):
 extern int counter;
 #define SQUARE(x) ((x) * (x))
 int print_all(const char *format, va_list args);
-int sum(int values[4][4]);
+int sum(long double values[4]);
 void ok(void);
 """,
         tmp_path,

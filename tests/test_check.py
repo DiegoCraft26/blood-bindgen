@@ -119,6 +119,14 @@ def test_struct_pairs_can_be_chosen(tmp_path):
     assert code == 0 and out["correct"][0]["matched_by"] == "--struct", out
 
 
+def test_struct_pair_identifies_the_missing_side(tmp_path):
+    for pair, side, suggestion in [("Vectr=vec", "Blood", "Vector"), ("Vector=vecc", "C", "vec")]:
+        code, out = check(tmp_path, BINDINGS, HEADER, "--struct", pair)
+        assert code == 2
+        assert f"unknown {side}" in out["details"][0]
+        assert f"did you mean {suggestion}?" in out["details"][0]
+
+
 def test_fail_on_unchecked_is_opt_in(tmp_path):
     lone = "@repr(C) pub struct Thing { a: f32, b: f32 }"
     code, out = check(tmp_path, lone)

@@ -6,8 +6,10 @@
 - `generate` binds pointers to fixed-size arrays, such as `fftw_complex *`: 50 more functions in FFTW. `check` compares
   their length and type.
 - `generate` translates more Doxygen: `@code` becomes a Markdown block, `@ref` and `@retval` become text, `@ingroup`
-  is left out, `@param [in]` works with the space (by @imanhaikal), and `@details`, `@remark`/`@remarks`,
-  `@attention`, and `@result` become section lines (by @Alexander683).
+  is left out, `@param [in]` works with the space (by @imanhaikal), `@details`, `@remark`/`@remarks`,
+  `@attention`, and `@result` become section lines (by @Alexander683), `@param` handles parameter lists and `...`
+  (by @Sinan2114), `\b`/`\em`/`@e` become bold and italics (by @sarthakshetty94), and `\n` becomes a real line break
+  outside quotes and `@code` blocks (by @zhuzihao0912-ui).
 - `generate` marks deprecated structs, fields, enumerators and constants, as it does with functions.
 - `--help` describes every option, and the error for a missing header mentions `--pkg-config`.
 - The tests cover 15 more libraries, such as HarfBuzz, libssh and mpv.
@@ -44,6 +46,7 @@
 - `check` compares C-like Blood `@repr(<int>)` enums against C enums (in signatures, structs, and `--struct`),
   compares shift constants like `1 << 3`, reports enums without an integer `@repr` as enums instead of undeclared
   types, and notes when a missing function symbol is a variable or macro in the header. By @Alexander683.
+- `check --struct` identifies which side (Blood or C) is unknown and suggests a close match. By @Sinan2114.
 - `generate` binds matrix parameters such as `float m[4][4]` the same way as `float (*m)[4]`.
 
 ## 0.4.0

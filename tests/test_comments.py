@@ -112,6 +112,14 @@ CASES = {
     "invalid_row": ("#define A 1 /* (INVALID)     warn data */\n", {}),
     "divider": ("/* The ones above are old. Those below are new.\n */\nvoid f(void);\n", {}),
     "plural_structs": ("/* Data structures for drawing. */\nstruct s { int x; };\n", {}),
+    "doxygen_bold_italic": (
+        "/** Returns \\b true if \\em valid, @e ready, or @b false. */\nint is_valid(void);\n",
+        {"is_valid": "Returns **true** if *valid*, *ready*, or **false**."},
+    ),
+    "doxygen_p_c_a_non_word": (
+        '/** Pass @p *size bytes, open with \\c "rb" or @c \'x\'. */\nint open_stream(int *size);\n',
+        {"open_stream": 'Pass `*size` bytes, open with `"rb"` or `\'x\'`.'},
+    ),
     "midline_deprecated": (
         "/** Divides. \\deprecated use div2 */\nint f(int a);\n",
         {"f": "Divides.\nDeprecated: use div2"},
@@ -145,6 +153,10 @@ CASES = {
         "/** Decodes. @param [in] a the length\n * @param [in, out] b the state\n * @param[out] c the result */\n"
         "int f(int a, int b, int c);\n",
         {"f": "Decodes.\n`a`: the length\n`b`: the state\n`c`: the result"},
+    ),
+    "param_list_and_variadic": (
+        "/** @param[out] x,y coordinates\n * @param ... extra arguments */\nint draw(int *x, int *y, ...);\n",
+        {"draw": "`x,y`: coordinates\n`...`: extra arguments"},
     ),
     "param_after_a_bullet": (
         "/* * @param s parser context. */\nint f(int s);\n",
@@ -238,6 +250,27 @@ CASES = {
         "/** Opens a window.\n *\n * @ingroup window\n */\nvoid f(void);\n/** \\ingroup window */\nvoid g(void);\n"
         "/** @ingroup window\n *\n * Closes it. */\nvoid h(void);\n",
         {"f": "Opens a window.", "h": "Closes it."},
+    ),
+    "doxygen_line_break": (
+        "/** First sentence.\\nSecond sentence. */\nint f(void);\n",
+        {"f": "First sentence.\nSecond sentence."},
+    ),
+    "doxygen_line_break_quoted": (
+        "/** Use \"\\n\" or '\\n' for a newline.\\nNext line. */\nint f(void);\n",
+        {"f": "Use \"\\n\" or '\\n' for a newline.\nNext line."},
+    ),
+    "doxygen_line_break_in_code": (
+        '/** First.\\nSecond.\n * @code\n * puts("\\n"); \\n\n * @endcode\n */\nint f(void);\n',
+        {"f": 'First.\nSecond.\n```c\nputs("\\n"); \\n\n```'},
+    ),
+    "doxygen_line_break_paragraph": (
+        "/** First. \\n\\n Second. \\note Care. */\nint f(void);\n",
+        {"f": "First.\n\nSecond.\nNote: Care."},
+    ),
+    "doxygen_line_break_apostrophe": ("/** Don't stop.\\nGo. */\nint f(void);\n", {"f": "Don't stop.\nGo."}),
+    "doxygen_line_break_at_line_end": (
+        "/** First.\\n\n * Second. */\nint f(void);\n",
+        {"f": "First.\nSecond."},
     ),
 }
 

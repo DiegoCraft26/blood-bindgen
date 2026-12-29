@@ -1,4 +1,4 @@
-// skipped: g: array parameter
+// has: fn g(m: Option<std.ffi.MutPtr<[f32; 4]>>) -> i32 = "g"
 typedef struct { float m[4][3]; char n[2][2]; } mx;
 mx f(mx x);
 int g(float m[4][4]);
