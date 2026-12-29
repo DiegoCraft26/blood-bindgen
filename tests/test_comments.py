@@ -371,3 +371,27 @@ def test_comment(source, expected, tmp_path):
 def test_the_last_define_wins(tmp_path):
     source = '#include "inc.h"\n#undef N\n#define N 2\n'
     assert docs(tmp_path, source, **{"inc.h": "#define N 1 /* internal */\n"}) == {}
+
+
+def test_section_headings():
+    assert comments.translated(
+        [
+            "@section overview Overview",
+            "@subsection usage Usage",
+            "@subsubsection details Details",
+            "\\section intro Intro",
+            "\\subsection setup Setup",
+            "\\subsubsection notes Notes",
+        ]
+    ) == ["## Overview", "### Usage", "#### Details", "## Intro", "### Setup", "#### Notes"]
+    assert (
+        comments.clean(
+            [
+                "@section overview Overview",
+                "@code",
+                "@section raw Raw",
+                "@endcode",
+            ]
+        )
+        == "## Overview\n```c\n@section raw Raw\n```"
+    )

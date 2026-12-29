@@ -395,6 +395,11 @@ def translated(lines: list[str]) -> list[str]:
         # `@par Title` is a heading; a bare `@par` is a paragraph break.
         line = re.sub(r"^(\s*)[@\\]par\s+(.+?)\s*$", r"\1**\2**", line)
         line = re.sub(r"^\s*[@\\]par\s*$", "", line)
+        line = re.sub(
+            r"^(\s*)[@\\]((?:sub){0,2})section\s+\S+\s+(.+?)\s*$",
+            lambda m: f"{m[1]}{'#' * (2 + len(m[2]) // 3)} {m[3]}",
+            line,
+        )
         line = re.sub(r"^(\s*)[@\\]t?param(?:\s*\[[\w, ]+\])?\s+(\w+(?:,\w+)*|\.\.\.)\s+(?=\S)", r"\1`\2`: ", line)
         line = re.sub(r"^(\s*)[@\\]retval\s+(?:#|::)?([^\s:]+):?$", r"\1Returns `\2`", line)
         line = re.sub(r"^(\s*)[@\\]retval\s+(?:#|::)?([^\s:]+):?\s+", r"\1Returns `\2`: ", line)
