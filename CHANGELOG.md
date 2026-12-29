@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `check` compares `std.f32.from_bits` and `std.f64.from_bits` constants with decimal bit patterns, including digit
+  separators (by @SatyaA27).
 - `generate` drops Doxygen `@include`, `@snippet`, and `@test` metadata lines (by @drex11137-bot).
 - `check` evaluates `==` and `!=` between boolean constants. An unsupported operand of `&&` or `||` now leaves the
   expression unchecked even when the other operand determines the result (by @mmelika).

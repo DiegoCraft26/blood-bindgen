@@ -1156,6 +1156,12 @@ int f(void);
         ("RATIO: f32 = 0x1p4", "incorrect"),
         ("RATIO: f32 = 1.25", "incorrect"),
         ("RATIO: f64 = 1e300", "incorrect"),
+        ("RATIO: f32 = std.f32.from_bits(1069547520u32)", "correct"),
+        ("RATIO: f32 = std.f32.from_bits(1_069_547_520)", "correct"),
+        ("RATIO: f32 = std.f32.from_bits(1073741824u32)", "incorrect"),
+        ("RATIO: f32 = std.f32.from_bits(4294967296u32)", "unchecked"),
+        ("RATIO: f32 = std.f32.from_bits(1069547520u64)", "unchecked"),
+        ("RATIO: f32 = std.f32.from_bits(1069547520_u32)", "unchecked"),
         ("RATIO: f32 = std.f32.from_bits(0x3ff8000000000000)", "unchecked"),
         ("TENTH: f32 = 0.1", "correct"),
         ("TENTH: f64 = 0.1", "unchecked"),
@@ -1169,6 +1175,11 @@ int f(void);
         (r'NAME: str = "a \x2f\u{2f} b"', "correct"),
         ('NAME: str = "a"', "incorrect"),
         ('NAME: str = "a ${LIMIT}"', "unchecked"),
+        ("PI: f64 = std.f64.from_bits(4614500768194494464u64)", "correct"),
+        ("PI: f64 = std.f64.from_bits(4_614_500_768_194_494_464)", "correct"),
+        ("PI: f64 = std.f64.from_bits(4611686018427387904u64)", "incorrect"),
+        ("PI: f64 = std.f64.from_bits(18446744073709551616u64)", "unchecked"),
+        ("PI: f64 = std.f64.from_bits(4614500768194494464u32)", "unchecked"),
         ("PI: f64 = std.f64.from_bits(0x400a000000000000u64)", "correct"),
         ("SUM: i32 = 6", "correct"),
         ("FIRST: i32 = -1", "correct"),
@@ -1930,6 +1941,17 @@ def test_blood_enum_compared_in_signature_and_with_struct_flag(tmp_path):
     (tmp_path / "bad_enum.blood").write_text("@repr(i32)\npub enum Color { Red = 0, Green = 1 }\n")
     code, out, _ = cli("check", "x.h", "bad_enum.blood", "--struct", "Color=color", cwd=tmp_path)
     assert code == 1 and [e["enum"] for e in out["incorrect"]] == ["Color"], out
+
+
+def test_overflowing_from_bits_enum_discriminant(tmp_path):
+    (tmp_path / "x.h").write_text("enum color { RED };\nint paint(enum color c);\n")
+    bindings = (
+        "@repr(i32)\npub enum Color { Red = std.f32.from_bits(4294967296u32) }\n"
+        "extern service L { fn paint(c: Color) -> i32 }\n"
+    )
+    code, out = check(tmp_path, bindings, tmp_path / "x.h")
+    assert code == 0 and names(out["unchecked"]) == ["L.paint"], out
+    assert "non-literal discriminant" in out["unchecked"][0]["why"], out
 
 
 def test_oversized_opaque_buffer_behind_pointer(tmp_path):

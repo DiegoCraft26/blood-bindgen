@@ -899,9 +899,17 @@ def literal(tokens: list[str]) -> int | float | str | None:
         return expr_val
     if (float_val := _eval_float_expr(text)) is not None:
         return float_val
-    if bits := re.fullmatch(r"std\.f(32|64)\.from_bits\(0x([\da-f_]+)(?:u32|u64)?\)", text):  # as `generate` writes it
+    if bits := re.fullmatch(
+        r"std\.f(32|64)\.from_bits\((?:(0x[\da-f_]+)(?:u32|u64)?|([0-9](?:[0-9_]*[0-9])?)(?:u\1)?)\)", text
+    ):
         size = int(bits[1]) // 8
-        return struct_.unpack({4: "<f", 8: "<d"}[size], int(bits[2].replace("_", ""), 16).to_bytes(size, "little"))[0]
+        digits = (bits[2] or bits[3]).replace("_", "")
+        try:
+            value = int(digits, 16 if bits[2] else 10)
+            data = value.to_bytes(size, "little")
+        except (ValueError, OverflowError):
+            return None
+        return struct_.unpack({4: "<f", 8: "<d"}[size], data)[0]
     if len(tokens) != 1 or (inside := quoted(text)) is None or text.startswith("r"):
         return inside if len(tokens) == 1 else None
     escapes = list(ESCAPE.finditer(inside))
