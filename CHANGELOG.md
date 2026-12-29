@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `generate` translates Doxygen `@i`/`\i` to italics and leaves italic commands inside code spans unchanged.
 - `check` evaluates parenthesized floating-point constants like `(1.5)` and `-(1.5)` (by @Alexander683).
 - `check --format text` marks entries allowed by `--allow-unchecked` as `unchecked, allowed` (by @nikhiljangid120).
 - `check` reports clearer slice/`@ptr` mismatch diagnostics and keeps later parameters aligned (by @Alexander683).

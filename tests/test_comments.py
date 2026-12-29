@@ -116,6 +116,10 @@ CASES = {
         "/** Returns \\b true if \\em valid, @e ready, or @b false. */\nint is_valid(void);\n",
         {"is_valid": "Returns **true** if *valid*, *ready*, or **false**."},
     ),
+    "doxygen_i_italic": (
+        "/** Use @i italic and \\i here, not user@i.example or `keep @i literal`. */\nint f(void);\n",
+        {"f": "Use *italic* and *here*, not user@i.example or `keep @i literal`."},
+    ),
     "doxygen_p_c_a_non_word": (
         "/** Pass @p *size bytes, open with \\c \"rb\" or @c 'x'. */\nint open_stream(int *size);\n",
         {"open_stream": "Pass `*size` bytes, open with `\"rb\"` or `'x'`."},
@@ -366,6 +370,30 @@ def test_comment(source, expected, tmp_path):
     if b"MY_BEGIN" in (source if isinstance(source, bytes) else source.encode()):
         source = "#define MY_BEGIN_DECLS\n" + source
     assert docs(tmp_path, source) == expected
+
+
+@pytest.mark.parametrize("prefix", ["@", "\\"])
+@pytest.mark.parametrize("tag", ["i", "e", "em"])
+@pytest.mark.parametrize(
+    "source, expected",
+    [
+        ("Use TAG italic and TAG hyphen-ated.", "Use *italic* and *hyphen-ated*."),
+        ("TAG italic", "*italic*"),
+        ("Contact userTAG.example or wordTAG untouched.", "Contact userTAG.example or wordTAG untouched."),
+        ("TAGnclude stays plain, as does bare TAG.", "TAGnclude stays plain, as does bare TAG."),
+        ("`TAG literal` then TAG italic.", "`TAG literal` then *italic*."),
+        ("`keep TAG literal` then TAG italic.", "`keep TAG literal` then *italic*."),
+        ("``keep ` TAG literal`` then TAG italic.", "``keep ` TAG literal`` then *italic*."),
+        ("``keep TAG literal ` here`` then TAG italic.", "``keep TAG literal ` here`` then *italic*."),
+        ("`keep\nTAG literal` then TAG italic.", "`keep\nTAG literal` then *italic*."),
+        ("Unmatched ` then TAG italic.", "Unmatched ` then *italic*."),
+    ],
+)
+def test_translated_italic(prefix, tag, source, expected):
+    command = prefix + tag
+    lines = source.replace("TAG", command).split("\n")
+    expected_lines = expected.replace("TAG", command).split("\n")
+    assert comments.translated(lines) == expected_lines
 
 
 def test_the_last_define_wins(tmp_path):
