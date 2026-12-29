@@ -149,6 +149,20 @@ CASES = {
         "/** Connects. @details More info. \\remark Keep open. @attention Care. @result Zero. */\nint connect(void);\n",
         {"connect": "Connects.\nDetails: More info.\nNote: Keep open.\nAttention: Care.\nReturns: Zero."},
     ),
+    "contract_tags": (
+        "/** Opens a stream.\n * @pre path != NULL\n * @post returns a valid handle or NULL\n"
+        " * @throws EINVAL on invalid path\n * @exception ENOMEM when out of memory\n"
+        " * @bug Fails on empty input.\n * @todo Support UTF-16.\n */\nint open_stream(const char *path);\n",
+        {
+            "open_stream": "Opens a stream.\nPrecondition: path != NULL\n"
+            "Postcondition: returns a valid handle or NULL\nThrows: EINVAL on invalid path\nThrows: ENOMEM when out of memory\n"
+            "Bug: Fails on empty input.\nTodo: Support UTF-16."
+        },
+    ),
+    "midline_contract_tags": (
+        "/** Opens it. \\pre a > 0 @post b > 0 \\throws EIO @bug Slow. @todo Cache. */\nint f(int a);\n",
+        {"f": "Opens it.\nPrecondition: a > 0\nPostcondition: b > 0\nThrows: EIO\nBug: Slow.\nTodo: Cache."},
+    ),
     "return_inside_a_sentence": (
         "/** Checks it. if @return == 0, it is not conformant. */\nint f(void);\n",
         {"f": "Checks it. if @return == 0, it is not conformant."},

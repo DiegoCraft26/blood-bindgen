@@ -50,6 +50,12 @@ TITLED = {
     "warning": "Warning:",
     "deprecated": "Deprecated:",
     "since": "Since:",
+    "pre": "Precondition:",
+    "post": "Postcondition:",
+    "throws": "Throws:",
+    "exception": "Throws:",
+    "bug": "Bug:",
+    "todo": "Todo:",
     "see": "See also:",
     "sa": "See also:",
 }
