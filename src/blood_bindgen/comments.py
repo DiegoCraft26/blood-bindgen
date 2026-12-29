@@ -368,6 +368,7 @@ def translated(lines: list[str]) -> list[str]:
         if RULE.fullmatch(line.strip()):
             line = ""
         line = re.sub(r"^(\s*)[@\\](?:brief|short)\s+", r"\1", line)
+        line = re.sub(r"^(\s*)[@\\](?:li|[\w\\]li)\b\s*", r"\1- ", line)
         line = re.sub(r"^(\s*)[@\\]t?param(?:\s*\[[\w, ]+\])?\s+(\w+(?:,\w+)*|\.\.\.)\s+(?=\S)", r"\1`\2`: ", line)
         line = re.sub(r"^(\s*)[@\\]retval\s+(?:#|::)?([^\s:]+):?$", r"\1Returns `\2`", line)
         line = re.sub(r"^(\s*)[@\\]retval\s+(?:#|::)?([^\s:]+):?\s+", r"\1Returns `\2`: ", line)
