@@ -306,11 +306,11 @@ def test_exclude_glob_overrides_allow_and_warns_unmatched(tmp_path):
         cwd=tmp_path,
     )
     assert code == 0, err
-    generated_text = (tmp_path / "out/src/ffi.blood").read_text()
+    generated_text = (tmp_path / "out/src/bindings.blood").read_text()
     assert "fn keep_me(" in generated_text
     assert "fn legacy_one(" not in generated_text
     assert "fn legacy_two(" not in generated_text
-    assert "--exclude 'missing_*' matches nothing" in err
+    assert "--exclude 'missing_*' matches nothing" in err.stderr
     report = json.loads((tmp_path / "out/report.json").read_text())
     assert report["options"]["exclude"] == ["legacy_*", "missing_*"]
 
