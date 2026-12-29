@@ -494,6 +494,8 @@ class Checker:
 
     def declared(self, t: Type):
         """A type that the files do not declare can be anything."""
+        if t.name == "str":
+            raise Unknown("str cannot cross the C ABI: use std.ffi.CStr or [u8]")
         if t.name not in (*SCALARS, *POINTERS, *self.structs, *self.enums, "()", "[]", "CStr", "Option", "fn"):
             raise Unknown(f"{text(t)} is not declared in the files given")
 
@@ -600,12 +602,12 @@ class Checker:
         self.notes.append(f"{c.spelling} is passed as its only member")
         return member
 
-    def value(self, b: Type, c, bytes_ok: bool = False, to_c: bool = False):
+    def value(self, b: Type, c, bytes_ok: bool = False, to_c: bool = False, returned: bool = False):
         """`to_c`: Blood hands the value to C, and does not get it from C."""
         optional = b.name == "Option" and len(b.args) == 1
         if optional:
             b = b.args[0]
-            if b.name not in (*POINTERS, "CStr") and not self.handle(b.name):
+            if not (returned and b == Type("str")) and b.name not in (*POINTERS, "CStr") and not self.handle(b.name):
                 raise Unknown(f"Option<{text(b)}> has no C equivalent")
         c = self.only_member(b, c.get_canonical())
         if c.kind in FOREIGN:
@@ -633,6 +635,10 @@ class Checker:
                 raise Unknown(f"C takes {c.spelling}: nothing says it holds a string")
             if not pointer or (pointee.kind not in BYTES and integer(pointee) != "u8"):
                 raise differ
+        elif optional and returned and b == Type("str"):
+            if not pointer or pointee.kind not in CHARS:
+                raise Wrong(f"Blood has Option<str>, C has {c.spelling}")
+            return
         elif b.name in ("Ptr", "MutPtr") and len(b.args) == 1:
             if not pointer:
                 raise differ
@@ -789,7 +795,7 @@ class Checker:
                 raise Wrong(f"Blood returns {text(b)}, C returns {c.spelling} by value")
             self.lend(b.name, "move", c, None, False)
         else:
-            self.value(b, c, to_c=to_c)
+            self.value(b, c, to_c=to_c, returned=not to_c)
 
     # Structs
 

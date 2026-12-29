@@ -52,6 +52,17 @@ def write_summary(out: dict):
                 for entry in out["incorrect"]
             ),
         ]
+    if out["unchecked"]:
+        lines += [
+            "",
+            "| Declaration | Location | Reason |",
+            "| --- | --- | --- |",
+            *(
+                f"| `{md_cell(name(entry))}` | `{md_cell(os.path.relpath(entry['file']))}:{entry['line']}` "
+                f"| {md_cell(entry['why'])} |"
+                for entry in out["unchecked"]
+            ),
+        ]
     with open(path, "a", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
 
@@ -73,7 +84,10 @@ def main():
         "--format",
         "json",
     ]
-    if os.environ.get("FAIL_ON_UNCHECKED", "").strip().lower() == "true" and "--fail-on-unchecked" not in options:
+    fail_on_unchecked = (
+        os.environ.get("FAIL_ON_UNCHECKED", "").strip().lower() == "true" or "--fail-on-unchecked" in options
+    )
+    if fail_on_unchecked and "--fail-on-unchecked" not in options:
         command.append("--fail-on-unchecked")
     r = subprocess.run(command, stdout=subprocess.PIPE, text=True)
     if not r.stdout.startswith("{"):  # `--help`, or libclang crashed
@@ -87,6 +101,8 @@ def main():
     for entry in out["unchecked"]:
         if warn_on_unchecked:
             print(annotation("warning", entry, f"{name(entry)}: {entry['why']}"))
+        elif fail_on_unchecked:
+            print(annotation("error", entry, f"{name(entry)}: {entry['why']}"))
         else:
             print(f"not checked: {name(entry)} ({entry['file']}:{entry['line']}): {entry['why']}")
     write_summary(out)

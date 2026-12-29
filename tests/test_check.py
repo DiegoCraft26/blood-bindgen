@@ -92,7 +92,7 @@ def test_wrong_bindings(good, bad, broken, tmp_path):
         ('= "ticks"', '= "tocks"', "Hand.ticks", "no function with the symbol tocks"),
         ("mut r: Rect", "r: Rect", "Hand.grow", "not const"),
         ("fn area(r: Rect)", "fn area(r: other.Thing)", "Hand.area", "not declared in the files given"),
-        ("by: i32", "by: str", "Hand.grow", "not declared in the files given"),
+        ("by: i32", "by: str", "Hand.grow", "cannot cross the C ABI"),
         ("fn grow(mut r: Rect, by: i32)", "fn grow(mut r: Rect, by: (i32) -> i32)", "Hand.grow", "closure"),
         ("@repr(C) @derive(Copy)\npub struct Vector", "pub struct Vector", "Vector", "not @repr(C)"),
     ],
@@ -1815,3 +1815,37 @@ def test_blood_enum_compared_in_signature_and_with_struct_flag(tmp_path):
     (tmp_path / "bad_enum.blood").write_text("@repr(i32)\npub enum Color { Red = 0, Green = 1 }\n")
     code, out, _ = cli("check", "x.h", "bad_enum.blood", "--struct", "Color=color", cwd=tmp_path)
     assert code == 1 and [e["enum"] for e in out["incorrect"]] == ["Color"], out
+
+
+def test_option_str_return_and_bare_str_reason(tmp_path):
+    (tmp_path / "x.h").write_text(
+        "const char *get_const(const char *s);\n"
+        "char *get_mut(void);\n"
+        "int get_int(void);\n"
+        "int *get_int_ptr(void);\n"
+        "void *get_void_ptr(void);\n"
+        "void take_str(const char *s);\n"
+        "const char *bare_return(void);\n"
+        "void with_cb(const char *(*cb)(void));\n"
+    )
+    bindings = (
+        "extern service C {\n"
+        "    fn get_const(s: std.ffi.CStr) -> Option<str>\n"
+        "    fn get_mut() -> Option<str>\n"
+        "    fn get_int() -> Option<str>\n"
+        "    fn get_int_ptr() -> Option<str>\n"
+        "    fn get_void_ptr() -> Option<str>\n"
+        "    fn take_str(s: str)\n"
+        "    fn bare_return() -> str\n"
+        "    fn with_cb(cb: std.ffi.CFn<fn() -> Option<str>>)\n"
+        "}\n"
+    )
+    code, out = check(tmp_path, bindings, tmp_path / "x.h")
+    assert code == 1, out
+    assert names(out["correct"]) == ["C.get_const", "C.get_mut"], out
+    assert names(out["incorrect"]) == ["C.get_int", "C.get_int_ptr", "C.get_void_ptr"], out
+    reasons = {e["function"]: e["why"] for e in out["unchecked"]}
+    assert set(reasons) == {"C.take_str", "C.bare_return", "C.with_cb"}, out
+    assert "std.ffi.CStr" in reasons["C.take_str"] and "[u8]" in reasons["C.take_str"], out
+    assert "not declared" not in reasons["C.take_str"], out
+    assert "std.ffi.CStr" in reasons["C.bare_return"] and "[u8]" in reasons["C.bare_return"], out
