@@ -821,29 +821,18 @@ def constants(texts: list[str]) -> list[Constant]:
                 off = False
             elif not token.startswith("@"):
                 off = False
-    # Resolve references to other scalar constants in bounded fixed-point passes.
-    env: dict[str, tuple[str, int | float]] = {
-        c.name: (c.type, c.value)
-        for c in found
-        if isinstance(c.value, (int, float))
-    }
-    while pending:
-        still_pending: list[tuple[int, list[str]]] = []
-        progressed = False
-        for idx, items in pending:
-            c = found[idx]
-            sub_items, changed = _substitute_consts(items, env)
+    # Resolve references to earlier scalar constants in a single declaration-order pass
+    # so forward and cyclic references stay unchecked.
+    env: dict[str, tuple[str, int | float]] = {}
+    pending_by_idx = dict(pending)
+    for idx, c in enumerate(found):
+        if c.value is None and idx in pending_by_idx:
+            sub_items, changed = _substitute_consts(pending_by_idx[idx], env)
             val = typed(sub_items, c.type) if changed else None
             if val is not None:
                 c.value = val
-                if isinstance(val, (int, float)):
-                    env[c.name] = (c.type, val)
-                progressed = True
-            else:
-                still_pending.append((idx, items))
-        if not progressed:
-            break
-        pending = still_pending
+        if isinstance(c.value, (int, float)):
+            env[c.name] = (c.type, c.value)
     return found
 
 
