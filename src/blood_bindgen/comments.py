@@ -64,6 +64,11 @@ FENCE = re.compile(r"(?<!\w)[@\\](?:(code)(?:\{\.?([\w+-]*)[^}\n]*\})?|(verbatim
 REF = r"""[@\\]ref\s+((?:::|\#)?\w+(?:(?:::|\#|\.|->)\w+)*(?:\(\))?)(?:[ \t]+"([^"\n]+(?:\n[^"\n]+)?)")?"""
 LINK = re.compile(rf"\[([^\[\]]+)\]\({REF}\)")
 REF = re.compile(rf"(?<![\w`]){REF}")
+# `@link target label @endlink` or `\link target \endlink`.
+DOXYGEN_LINK = re.compile(
+    r"(?<![\w`])[@\\]link\s+(\S+)(?:\s+((?:(?![@\\]endlink\b).)*?))?\s+[@\\]endlink\b",
+    re.S,
+)
 
 
 def kind(c) -> K | None:
@@ -388,6 +393,7 @@ def translated(lines: list[str]) -> list[str]:
         line = re.sub(r"(?<!\w)[@\\](?:em|e) (\w+(?:-\w+)*)", r"*\1*", line)
         out.append(line)
     text = LINK.sub(r"\1", "\n".join(out))
+    text = DOXYGEN_LINK.sub(lambda m: (m[2] or "").strip() or f"`{m[1].lstrip(':#')}`", text)
     return REF.sub(lambda m: m[2] or f"`{m[1].lstrip(':#')}`", text).split("\n") if out else []
 
 
