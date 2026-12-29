@@ -169,3 +169,20 @@ def test_action_allows_expected_unchecked_via_args(tmp_path):
     assert not any(line.startswith("::error") and "L.h:" in line for line in lines), lines
     assert lines[0].startswith("not checked: L.h (x.blood:3): "), lines
     assert lines[1].startswith("::error file=x.blood,line=4::L.extra: "), lines
+
+
+def test_action_step_summary_marks_allowed_unchecked(tmp_path):
+    (tmp_path / "x.h").write_text("int f(int a);\n")
+    (tmp_path / "x.blood").write_text("extern service L {\n    fn f(a: i32) -> i32\n    fn h()\n    fn extra()\n}\n")
+    summary = tmp_path / "summary.md"
+    code, _ = step(
+        tmp_path,
+        "x.blood",
+        "--allow-unchecked 'L.h'",
+        extra_env={"FAIL_ON_UNCHECKED": "true", "GITHUB_STEP_SUMMARY": str(summary)},
+    )
+    assert code == 1
+    rows = [line for line in summary.read_text(encoding="utf-8").splitlines() if line.startswith("| `L.")]
+    assert len(rows) == 2, rows
+    assert rows[0].startswith("| `L.h` |") and rows[0].endswith(" (allowed) |"), rows
+    assert rows[1].startswith("| `L.extra` |") and not rows[1].endswith(" (allowed) |"), rows
