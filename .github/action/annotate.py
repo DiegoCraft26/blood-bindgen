@@ -59,7 +59,7 @@ def write_summary(out: dict):
             "| --- | --- | --- |",
             *(
                 f"| `{md_cell(name(entry))}` | `{md_cell(os.path.relpath(entry['file']))}:{entry['line']}` "
-                f"| {md_cell(entry['why'])} |"
+                f"| {md_cell(entry['why'])}{' (allowed)' if entry.get('allowed') else ''} |"
                 for entry in out["unchecked"]
             ),
         ]
