@@ -65,6 +65,12 @@ def arguments(argv):
     c.add_argument("bindings", nargs="+", metavar="BINDINGS", help="a Blood file, or a folder with them")
     preprocessor(c)
     c.add_argument("--struct", **many, metavar="BLOOD=C", help="pair two structs (repeatable)")
+    c.add_argument(
+        "--exclude",
+        **many,
+        metavar="GLOB",
+        help="skip matching C names, overriding --allow (repeatable)",
+    )
     c.add_argument("--fail-on-unchecked", action="store_true", help="fail if any declaration is unchecked")
     c.add_argument("--std", help="language standard of HEADER, such as c++20 or c23")
     return parser.parse_args(argv)
@@ -196,7 +202,10 @@ def verify(a) -> dict:
 
 def check(a) -> dict:
     pkg_config(a)
-    report = module("check").check(a.header, a.bindings, a.include, a.define, a.before, a.struct, a.std)
+    report = module("check").check(a.header, a.bindings, a.include, a.define, a.before, a.struct, a.exclude, a.std)
+    for pattern in dict.fromkeys(a.exclude):
+        if pattern not in report["excluded_used"]:
+            print(f"blood-bindgen: --exclude {pattern!r} matches nothing", file=sys.stderr)
     if a.fail_on_unchecked and report["unchecked"]:
         report["ok"] = False
     return report

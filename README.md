@@ -122,8 +122,8 @@ blood-bindgen generate HEADER --name NAME [-o DIR | --dry-run] [--lib LIB] [--al
                        [--pointer FUNCTION.PARAM] [--array FUNCTION.PARAM]
                        [--variadic FUNCTION=TYPE,...] [--pkg-config NAME]
 blood-bindgen verify DIR [--link] [-L DIR]
-blood-bindgen check HEADER BINDINGS... [--include HEADER] [-I DIR] [-D MACRO] [--struct BLOOD=C] [--fail-on-unchecked]
-                    [--pkg-config NAME] [--std STD]
+blood-bindgen check HEADER BINDINGS... [--include HEADER] [-I DIR] [-D MACRO] [--struct BLOOD=C]
+                    [--exclude GLOB] [--fail-on-unchecked] [--pkg-config NAME] [--std STD]
 ```
 
 - With `--fail-on-unchecked`, `check` exits with status 1 if it cannot verify a declaration. By default it lists
