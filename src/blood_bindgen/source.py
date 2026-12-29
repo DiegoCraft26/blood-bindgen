@@ -432,7 +432,7 @@ def declarations(t: Tokens, functions: list[Function], structs: dict[str, Struct
 
 
 NUMBER = re.compile(
-    r"([-+]?)(0x[\da-f_]+(\.[\da-f_]*)?p[-+]?\d+|0x[\da-f_]+|0o[0-7_]+|0b[01_]+|\d[\d_]*(\.\d[\d_]*)?(e[-+]?\d+)?)"
+    r"([-+]?)(0x[\da-f_]+(\.[\da-f_]*)?p[-+]?\d+|0x[\da-f_]+|0o[0-7_]+|0b[01_]+|\d[\d_]*(\.\d[\d_]*)?(e[-+]?\d[\d_]*)?)"
     r"(?:[iu](?:8|16|32|64|size)|f32|f64)?",
     re.I,
 )
