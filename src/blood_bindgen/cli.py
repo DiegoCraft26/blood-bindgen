@@ -54,7 +54,8 @@ def arguments(argv):
     calls = many | {"metavar": "FUNCTION=TYPE,..."}
     g.add_argument("--variadic", **calls, help="bind a variadic function for these arguments (repeatable)")
     g.add_argument("--wrap", action="store_true", help="add C wrappers for static inline functions, variables, ...")
-    g.add_argument("-o", dest="out", required=True, metavar="DIR", help="folder of the package to write")
+    g.add_argument("--dry-run", action="store_true", help="inspect the JSON report without writing files")
+    g.add_argument("-o", dest="out", metavar="DIR", help="folder of the package to write")
     v = commands.add_parser("verify", help="check a generated package against the C header")
     v.add_argument("dir", help="the folder that `generate -o` wrote")
     v.add_argument("--link", action="store_true", help="also check that the installed library has the functions")
@@ -137,8 +138,10 @@ def generate(a) -> dict:
         raise Failure(
             "invalid --name", "use letters, digits and _, not starting with a digit, and no Blood keyword", [a.name]
         )
+    if not a.out and not a.dry_run:
+        raise Failure("usage error", "run `blood-bindgen generate --help`", ["the following arguments are required: -o"])
     pkg_config(a)
-    options = {k: v for k, v in vars(a).items() if k not in ("command", "out")}
+    options = {k: v for k, v in vars(a).items() if k not in ("command", "out", "dry_run")}
     reader, lib = read(options)
     if not (
         lib.functions or lib.structs or lib.opaque or lib.constants or any(s["kind"] != "macro" for s in lib.skipped)
@@ -158,7 +161,8 @@ def generate(a) -> dict:
         print("blood-bindgen: no --lib, so the package links no library (only libc is there)", file=sys.stderr)
     files, report = blood.package(a.name, reader.header, reader.cflags, a.lib, lib)
     files["report.json"] = json.dumps({**report, "options": options}, indent=1) + "\n"
-    blood.publish(pathlib.Path(a.out), files)
+    if not a.dry_run:
+        blood.publish(pathlib.Path(a.out), files)
     return {**report, "skipped": dict(Counter(s["kind"] for s in report["skipped"]))}
 
 

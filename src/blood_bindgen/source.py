@@ -434,9 +434,7 @@ ESCAPE = re.compile(r"\\x([\da-f]{2})|\\u\{([\da-f]+)\}|\\(.)|\$(.)", re.I | re.
 PLAIN = {"n": "\n", "r": "\r", "t": "\t", "0": "\0", '"': '"', "\\": "\\", "'": "'"}
 
 
-_INT_TOKEN = re.compile(
-    r"\s*(<<|>>|[|&^+\-~()]|(?:0[xX][\da-fA-F_]+|0[bB][01_]+|\d[\d_]*)(?:([iu])(8|16|32|64))?)"
-)
+_INT_TOKEN = re.compile(r"\s*(<<|>>|[|&^+\-~()]|(?:0[xX][\da-fA-F_]+|0[bB][01_]+|\d[\d_]*)(?:([iu])(8|16|32|64))?)")
 
 
 def _eval_int_expr(text: str) -> int | None:
@@ -502,7 +500,7 @@ def _eval_int_expr(text: str) -> int | None:
             idx += 1
             rv, _ = parse_add()
             if not (0 <= rv < 64):
-                raise ValueError("shift out of range")
+                raise ValueError  # shift out of range
             val = (val << rv) if op == "<<" else (val >> rv)
         return val, ub
 
@@ -543,10 +541,10 @@ def _eval_int_expr(text: str) -> int | None:
             idx += 1
             val, ub = parse_or()
             if peek() != ")":
-                raise ValueError("unclosed parenthesis")
+                raise ValueError  # unclosed parenthesis
             idx += 1
             return val, ub
-        raise ValueError("unexpected token")
+        raise ValueError  # unexpected token
 
     try:
         result, _ = parse_or()
@@ -577,7 +575,8 @@ def literal(tokens: list[str]) -> int | float | str | None:
     return ESCAPE.sub(lambda m: chr(int(m[1] or m[2], 16)) if m[1] or m[2] else PLAIN[m[3]] if m[3] else "$", inside)
 
 
-FORMATS = dict(zip(("i8", "u8", "i16", "u16", "i32", "u32", "i64", "u64", "f32", "f64"), "bBhHiIqQfd", strict=True))
+INTS_AND_FLOATS = ("i8", "u8", "i16", "u16", "i32", "u32", "i64", "u64", "isize", "usize", "f32", "f64")
+FORMATS = dict(zip(INTS_AND_FLOATS, "bBhHiIqQnNfd", strict=True))
 
 
 def typed(tokens: list[str], kind: str) -> int | float | str | None:
