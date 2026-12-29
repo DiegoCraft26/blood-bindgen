@@ -372,7 +372,7 @@ def translated(lines: list[str]) -> list[str]:
         line = re.sub(r"^(\s*)[@\\]retval\s+(?:#|::)?([^\s:]+):?$", r"\1Returns `\2`", line)
         line = re.sub(r"^(\s*)[@\\]retval\s+(?:#|::)?([^\s:]+):?\s+", r"\1Returns `\2`: ", line)
         line = re.sub(rf"^(\s*)[@\\]({'|'.join(TITLED)})\b", lambda m: m[1] + TITLED[m[2]], line)
-        line = re.sub(r'(?<!\w)[@\\][acp] ("[^"\n]*"|\'[^\'\n]*\'|\*?\w+)', r"`\1`", line)
+        line = re.sub(r'(?<!\w)[@\\][acp] ("[^"\n]*"|\'[^\'\n]*\'|\*?\w+(?:(?:\.|->)\w+)*)', r"`\1`", line)
         line = re.sub(r"(?<!\w)[@\\]b (\w+(?:-\w+)*)", r"**\1**", line)
         line = re.sub(r"(?<!\w)[@\\](?:em|e) (\w+(?:-\w+)*)", r"*\1*", line)
         out.append(line)

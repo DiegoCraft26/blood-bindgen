@@ -120,6 +120,10 @@ CASES = {
         '/** Pass @p *size bytes, open with \\c "rb" or @c \'x\'. */\nint open_stream(int *size);\n',
         {"open_stream": 'Pass `*size` bytes, open with `"rb"` or `\'x\'`.'},
     ),
+    "doxygen_member_access": (
+        "/** Access @p ctx->fd or @p cfg.flags. See \\c a->b.c, then @c x. */\nint read_fd(void *ctx);\n",
+        {"read_fd": "Access `ctx->fd` or `cfg.flags`. See `a->b.c`, then `x`."},
+    ),
     "midline_deprecated": (
         "/** Divides. \\deprecated use div2 */\nint f(int a);\n",
         {"f": "Divides.\nDeprecated: use div2"},
