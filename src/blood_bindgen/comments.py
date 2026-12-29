@@ -282,8 +282,60 @@ def blocks(lines: list[str]):
     yield code, [*part, "```"] if code else part
 
 
+def line_breaks(lines: list[str]) -> list[str]:
+    """Doxygen `\\n` as a line break, except in quotes: `"\\n"` and `'\\n'` are C literals, not commands.
+
+    `@code` blocks never reach here: `blocks` keeps them apart.
+    """
+    out, quote, joined, offset = [], None, "\n".join(lines), 0
+    for line in lines:
+        indent = line[: len(line) - len(line.lstrip())]
+        parts, part, i = [], "", 0
+        while i < len(line):
+            ch = line[i]
+            if quote:
+                part += ch
+                if ch == "\\" and i + 1 < len(line):  # `\"` does not end the quote
+                    part, i = part + line[i + 1], i + 2
+                else:
+                    quote, i = None if ch == quote else quote, i + 1
+                continue
+            # `\note` and its kin are commands of their own, not a break and `ote`.
+            if (
+                ch == "\\"
+                and line[i + 1 : i + 2] == "n"
+                and not re.match(r"(?:ote|ame|amespace|ewpage|osubgrouping)\b", line[i + 2 :])
+            ):
+                parts, part, i = [*parts, part], "", i + 2
+                continue
+            if ch == "\\" and i + 1 < len(line):  # `\\n` is a literal, and `\"` opens no quote
+                part, i = part + line[i : i + 2], i + 2
+                continue
+            # A quote with no closing one after it, and the `'` of `don't`, quote nothing.
+            if ch in "\"'`" and not (ch == "'" and i and line[i - 1].isalnum()) and ch in joined[offset + i + 1 :]:
+                quote = ch
+            part, i = part + ch, i + 1
+        parts.append(part)
+        offset += len(line) + 1
+        if len(parts) == 1:
+            out.append(line)
+            continue
+        # The break replaces the spaces around it; the new line keeps the indent of the old.
+        parts = [parts[0].rstrip(), *(indent + p.strip() if p.strip() else "" for p in parts[1:])]
+        # A break at either end is the break to the next line, which the lines already have:
+        # `First.\n` above `Second.` is two lines, not three. `\n\n` still leaves a blank one.
+        breaks = len(parts) - 1
+        if not parts[0].strip():
+            parts = parts[1:]
+        if len(parts) > 1 and not parts[-1].strip():
+            parts = parts[:-1]
+        out += parts if parts != [""] or breaks > 1 else []  # a line that is only `\n` is no line at all
+    return out
+
+
 def translated(lines: list[str]) -> list[str]:
     """Lines of text, with the Doxygen commands that we know in Markdown."""
+    lines = line_breaks(lines)
     out: list[str] = []
     # A Doxygen command after some text starts a line of its own, so the
     # translations below see it as they see one at the start of a line.
