@@ -661,88 +661,127 @@ def _parse_number(tokens: list[str]) -> int | float | None:
     return sign * (float(digits) if decimal else int(digits, base))
 
 
+def _split_top_level_cmp(text: str) -> tuple[str, str, str] | None:
+    """Split a comparison expression on its single top-level operator, if any."""
+    depth, i, n = 0, 0, len(text)
+    found: tuple[int, int, str] | None = None
+    while i < n:
+        ch = text[i]
+        if ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+            if depth < 0:
+                return None
+        elif depth == 0:
+            op = None
+            if text.startswith(("==", "!=", "<=", ">="), i):
+                op = text[i : i + 2]
+            elif ch in "<>" and not text.startswith(("<<", ">>"), i):
+                op = ch
+            if op is not None:
+                if found is not None:
+                    return None
+                found = (i, i + len(op), op)
+                i += len(op)
+                continue
+        i += 1
+    if found is None or depth != 0:
+        return None
+    lo, hi, op = found
+    lhs, rhs = text[:lo].strip(), text[hi:].strip()
+    if not lhs or not rhs:
+        return None
+    return lhs, op, rhs
+
+
 def _eval_bool_expr(text: str) -> int | None:
-    """Safely evaluate boolean constant expressions with `!`, `&&`, `||`, and parentheses."""
-    pos, n = 0, len(text)
-    toks: list[str] = []
-    while pos < n:
-        ch = text[pos]
-        if ch.isspace():
-            pos += 1
-            continue
-        if text.startswith("&&", pos):
-            toks.append("&&")
-            pos += 2
-            continue
-        if text.startswith("||", pos):
-            toks.append("||")
-            pos += 2
-            continue
-        if ch in "!()":
-            toks.append(ch)
-            pos += 1
-            continue
-        if text.startswith("true", pos) and (pos + 4 == n or not (text[pos + 4].isalnum() or text[pos + 4] == "_")):
-            toks.append("true")
-            pos += 4
-            continue
-        if text.startswith("false", pos) and (pos + 5 == n or not (text[pos + 5].isalnum() or text[pos + 5] == "_")):
-            toks.append("false")
-            pos += 5
-            continue
-        return None
-    if not toks:
+    """Safely evaluate boolean constant expressions with `!`, `&&`, `||`, integer comparisons, and parentheses."""
+    text = text.strip()
+    if not text:
         return None
 
-    idx = 0
+    def eval_cmp(segment: str) -> bool:
+        parts = _split_top_level_cmp(segment)
+        if parts is None:
+            raise ValueError
+        lhs_s, op, rhs_s = parts
+        lhs = _eval_int_expr(lhs_s)
+        rhs = _eval_int_expr(rhs_s)
+        if lhs is None or rhs is None:
+            raise ValueError
+        if op == "==":
+            return lhs == rhs
+        if op == "!=":
+            return lhs != rhs
+        if op == "<":
+            return lhs < rhs
+        if op == "<=":
+            return lhs <= rhs
+        if op == ">":
+            return lhs > rhs
+        return lhs >= rhs
 
-    def peek() -> str | None:
-        return toks[idx] if idx < len(toks) else None
+    def split_logical(expr: str, target: str) -> list[str]:
+        parts: list[str] = []
+        depth, start, i, n = 0, 0, 0, len(expr)
+        while i < n:
+            ch = expr[i]
+            if ch == "(":
+                depth += 1
+            elif ch == ")":
+                depth -= 1
+                if depth < 0:
+                    raise ValueError
+            elif depth == 0 and expr.startswith(target, i):
+                parts.append(expr[start:i].strip())
+                i += len(target)
+                start = i
+                continue
+            i += 1
+        if depth != 0:
+            raise ValueError
+        parts.append(expr[start:].strip())
+        return parts
 
-    def parse_or() -> bool:
-        nonlocal idx
-        val = parse_and()
-        while peek() == "||":
-            idx += 1
-            rhs = parse_and()
-            val = val or rhs
-        return val
+    def parse_or(expr: str) -> bool:
+        parts = split_logical(expr, "||")
+        if any(not p for p in parts):
+            raise ValueError
+        return any(parse_and(p) for p in parts)
 
-    def parse_and() -> bool:
-        nonlocal idx
-        val = parse_unary()
-        while peek() == "&&":
-            idx += 1
-            rhs = parse_unary()
-            val = val and rhs
-        return val
+    def parse_and(expr: str) -> bool:
+        parts = split_logical(expr, "&&")
+        if any(not p for p in parts):
+            raise ValueError
+        return all(parse_unary(p) for p in parts)
 
-    def parse_unary() -> bool:
-        nonlocal idx
-        if peek() == "!":
-            idx += 1
-            return not parse_unary()
-        t = peek()
-        if t == "true":
-            idx += 1
+    def parse_unary(expr: str) -> bool:
+        expr = expr.strip()
+        if not expr:
+            raise ValueError
+        if expr.startswith("!") and not expr.startswith("!="):
+            return not parse_unary(expr[1:])
+        if expr == "true":
             return True
-        if t == "false":
-            idx += 1
+        if expr == "false":
             return False
-        if t == "(":
-            idx += 1
-            val = parse_or()
-            if peek() != ")":
-                raise ValueError
-            idx += 1
-            return val
-        raise ValueError
+        if expr.startswith("(") and expr.endswith(")"):
+            depth = 0
+            wraps_all = True
+            for ch in expr[:-1]:
+                depth += (ch == "(") - (ch == ")")
+                if depth == 0:
+                    wraps_all = False
+                    break
+            if wraps_all:
+                return parse_or(expr[1:-1])
+        return eval_cmp(expr)
 
     try:
-        result = parse_or()
+        return int(parse_or(text))
     except ValueError:
         return None
-    return int(result) if idx == len(toks) else None
 
 
 def _eval_float_expr(text: str) -> float | None:
@@ -838,11 +877,21 @@ def literal(tokens: list[str]) -> int | float | str | None:
     text = "".join(tokens)
     if text in ("true", "false"):
         return int(text == "true")
-    if (bool_val := _eval_bool_expr(text)) is not None:
+    expr_text = (
+        " ".join(tokens)
+        .replace("< <", "<<")
+        .replace("> >", ">>")
+        .replace("= =", "==")
+        .replace("! =", "!=")
+        .replace("< =", "<=")
+        .replace("> =", ">=")
+        .replace("& &", "&&")
+        .replace("| |", "||")
+    )
+    if (bool_val := _eval_bool_expr(expr_text)) is not None:
         return bool_val
     if (value := _parse_number(tokens)) is not None:
         return value
-    expr_text = " ".join(tokens).replace("< <", "<<").replace("> >", ">>")
     if (expr_val := _eval_int_expr(expr_text)) is not None:
         return expr_val
     if (float_val := _eval_float_expr(text)) is not None:
