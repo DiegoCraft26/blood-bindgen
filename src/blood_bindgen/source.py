@@ -769,7 +769,7 @@ def _eval_bool_expr(text: str) -> int | None:
         if expr.startswith("(") and expr.endswith(")"):
             depth = 0
             wraps_all = True
-            for idx, ch in enumerate(expr[:-1]):
+            for ch in expr[:-1]:
                 depth += (ch == "(") - (ch == ")")
                 if depth == 0:
                     wraps_all = False
