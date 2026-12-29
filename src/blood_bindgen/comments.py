@@ -387,7 +387,7 @@ def translated(lines: list[str]) -> list[str]:
     for line in split:
         # Doxygen grouping/wrapper/metadata markers that carry no user-facing documentation.
         if re.match(
-            r"\s*[@\\](?:ingroup|cond|endcond|parblock|endparblock|relates|memberof|overload|anchor|headerfile)\b",
+            r"\s*[@\\](?:ingroup|cond|endcond|parblock|endparblock|relates|memberof|overload|anchor|headerfile|copydoc|cite|example)\b",
             line,
         ):
             continue

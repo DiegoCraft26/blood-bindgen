@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `check` resolves `const` declarations that reference earlier scalar constants in declaration order (by
+  @nikhiljangid120).
+- `generate` drops Doxygen `@copydoc`, `@cite`, and `@example` metadata lines (by @shubhansh13).
 - `check` evaluates integer comparison constant expressions like `1i32 == 1i32` and `2i32 > 1i32` (by
   @nikhiljangid120).
 - `generate` drops Doxygen `@anchor` and `@headerfile` metadata lines (by @Song-d-s).

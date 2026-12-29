@@ -2295,6 +2295,43 @@ def test_int_comparison_constants(tmp_path):
     ), out
 
 
+def test_const_references_earlier_consts(tmp_path):
+    (tmp_path / "x.h").write_text(
+        "#define READ (1 << 0)\n"
+        "#define WRITE (1 << 1)\n"
+        "#define RW (READ | WRITE)\n"
+        "#define BASE 4\n"
+        "#define TWICE (BASE * 2)\n"
+        "#define FWD 2\n"
+        "#define LATER 2\n"
+        "#define CYC_A 1\n"
+        "#define CYC_B 1\n"
+    )
+    bindings = (
+        "const READ: u32 = 1 << 0\n"
+        "const WRITE: u32 = 1 << 1\n"
+        "const RW: u32 = READ | WRITE\n"
+        "const BASE: i32 = 4\n"
+        "const TWICE: i32 = BASE * 2\n"
+        "const FWD: i32 = LATER\n"
+        "const LATER: i32 = 2\n"
+        "const CYC_A: i32 = CYC_B\n"
+        "const CYC_B: i32 = CYC_A\n"
+    )
+    code, out = check(tmp_path, bindings, tmp_path / "x.h")
+    assert (
+        code,
+        [e["constant"] for e in out["correct"]],
+        out["incorrect"],
+        [e["constant"] for e in out["unchecked"]],
+    ) == (
+        0,
+        ["READ", "WRITE", "RW", "BASE", "TWICE", "LATER"],
+        [],
+        ["FWD", "CYC_A", "CYC_B"],
+    ), out
+
+
 def test_check_float_exponent_underscores(tmp_path):
     """Decimal float constants with underscores in exponents are checked."""
     (tmp_path / "exp.h").write_text("#define BIG 1.0e10\n#define BIG_DEC 1000.0e10\n#define SMALL 1.0e-10\n")
