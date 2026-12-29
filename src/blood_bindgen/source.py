@@ -696,7 +696,7 @@ def _split_top_level_cmp(text: str) -> tuple[str, str, str] | None:
 
 
 def _eval_bool_expr(text: str) -> int | None:
-    """Safely evaluate boolean constant expressions with `!`, `&&`, `||`, integer comparisons, and parentheses."""
+    """Evaluate logical operators, boolean equality and integer comparisons in constant expressions."""
     text = text.strip()
     if not text:
         return None
@@ -708,6 +708,8 @@ def _eval_bool_expr(text: str) -> int | None:
         lhs_s, op, rhs_s = parts
         lhs = _eval_int_expr(lhs_s)
         rhs = _eval_int_expr(rhs_s)
+        if lhs is None and rhs is None and op in ("==", "!="):
+            lhs, rhs = parse_unary(lhs_s), parse_unary(rhs_s)
         if lhs is None or rhs is None:
             raise ValueError
         if op == "==":
@@ -744,17 +746,18 @@ def _eval_bool_expr(text: str) -> int | None:
         parts.append(expr[start:].strip())
         return parts
 
+    # Parse every operand before any/all so short-circuiting cannot hide an unsupported expression.
     def parse_or(expr: str) -> bool:
         parts = split_logical(expr, "||")
         if any(not p for p in parts):
             raise ValueError
-        return any(parse_and(p) for p in parts)
+        return any([parse_and(p) for p in parts])
 
     def parse_and(expr: str) -> bool:
         parts = split_logical(expr, "&&")
         if any(not p for p in parts):
             raise ValueError
-        return all(parse_unary(p) for p in parts)
+        return all([parse_unary(p) for p in parts])
 
     def parse_unary(expr: str) -> bool:
         expr = expr.strip()

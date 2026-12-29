@@ -652,6 +652,19 @@ def test_a_chosen_struct_is_reported(tmp_path):
         ("!(true && false)", 1),
         ("(false || true) && !false", 1),
         ("true || false && false", 1),
+        ("true == true", 1),
+        ("true == false", 0),
+        ("true != false", 1),
+        ("false != false", 0),
+        ("(true != false) && (false == false)", 1),
+        ("true == false || !false == true", 1),
+        ("(1i32 < 2i32) == !true", 0),
+        ("true == 1", None),
+        ("0 != false", None),
+        ("true != false || true == 1", None),
+        ("(false && 1) == false", None),
+        ("false < true", None),
+        ("true == false == false", None),
     ],
 )
 def test_boolean_const_expressions(blood_expr, expected):
@@ -2293,6 +2306,21 @@ def test_int_comparison_constants(tmp_path):
         ["BAD"],
         [],
     ), out
+
+
+def test_bool_comparison_constants(tmp_path):
+    (tmp_path / "x.h").write_text("#define SAME 1\n#define DIFF 1\n#define WRONG 0\n#define MIXED 1\n")
+    bindings = (
+        "const SAME: bool = true == true\n"
+        "const DIFF: bool = true != false\n"
+        "const WRONG: bool = SAME == DIFF\n"
+        "const MIXED: bool = true == 1\n"
+    )
+    code, out = check(tmp_path, bindings, tmp_path / "x.h")
+    assert code == 1, out
+    assert [e["constant"] for e in out["correct"]] == ["SAME", "DIFF"]
+    assert [e["constant"] for e in out["incorrect"]] == ["WRONG"]
+    assert [e["constant"] for e in out["unchecked"]] == ["MIXED"]
 
 
 def test_const_references_earlier_consts(tmp_path):
