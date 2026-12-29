@@ -453,7 +453,16 @@ class Checker:
             if name in structs and found is not None:
                 self.chosen[name] = found
             elif not strict:  # `generate` may name a struct that C only declares inside a parameter list
-                raise Failure("unknown name in --struct", "pass --struct BloodStruct=CStruct", [f"{name}={c}"])
+                if name not in structs and name not in self.enums:
+                    side, missing, candidates = "Blood struct or enum", name, structs.keys() | self.enums.keys()
+                else:
+                    side, missing = "C struct, union or enum", short
+                    candidates = tags.keys() | typedefs.keys() | enum_tags.keys() | enum_typedefs.keys()
+                matches = difflib.get_close_matches(missing, candidates, n=1)
+                detail = f"{name}={c}: unknown {side} {missing}"
+                if matches:
+                    detail += f"; did you mean {matches[0]}?"
+                raise Failure("unknown name in --struct", "pass --struct BloodStruct=CStruct", [detail])
         self.uses: dict[str, list] = {}  # Blood struct -> C records it stands for in signatures
         self.needed: list = []  # (Blood struct, C record) pairs that `settle` has to compare
         self.compared: dict = {}  # their results
