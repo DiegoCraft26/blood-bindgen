@@ -495,10 +495,7 @@ class Checker:
     def declared(self, t: Type):
         """A type that the files do not declare can be anything."""
         if t.name == "str":
-            raise Unknown(
-                "str cannot cross the C ABI for ordinary packages; "
-                "use std.ffi.CStr or [u8] instead"
-            )
+            raise Unknown("str cannot cross the C ABI for ordinary packages; use std.ffi.CStr or [u8] instead")
         if t.name not in (*SCALARS, *POINTERS, *self.structs, *self.enums, "()", "[]", "CStr", "Option", "fn"):
             raise Unknown(f"{text(t)} is not declared in the files given")
 
