@@ -118,7 +118,7 @@ The counts depend on the version of the library. The programs in [examples](exam
 
 ```
 blood-bindgen generate HEADER --name NAME -o DIR [--lib LIB] [--allow GLOB]
-                       [--include HEADER] [-I DIR] [-D MACRO] [--wrap]
+                       [--exclude GLOB] [--include HEADER] [-I DIR] [-D MACRO] [--wrap]
                        [--pointer FUNCTION.PARAM] [--array FUNCTION.PARAM]
                        [--variadic FUNCTION=TYPE,...] [--pkg-config NAME]
 blood-bindgen verify DIR [--link] [-L DIR]

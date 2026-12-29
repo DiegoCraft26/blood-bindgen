@@ -117,8 +117,8 @@ CASES = {
         {"is_valid": "Returns **true** if *valid*, *ready*, or **false**."},
     ),
     "doxygen_p_c_a_non_word": (
-        '/** Pass @p *size bytes, open with \\c "rb" or @c \'x\'. */\nint open_stream(int *size);\n',
-        {"open_stream": 'Pass `*size` bytes, open with `"rb"` or `\'x\'`.'},
+        "/** Pass @p *size bytes, open with \\c \"rb\" or @c 'x'. */\nint open_stream(int *size);\n",
+        {"open_stream": "Pass `*size` bytes, open with `\"rb\"` or `'x'`."},
     ),
     "doxygen_member_access": (
         "/** Access @p ctx->fd or @p cfg.flags. See \\c a->b.c, then @c x. */\nint read_fd(void *ctx);\n",

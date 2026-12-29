@@ -1203,9 +1203,14 @@ def test_enumerators_of_a_cpp_file(suffix, tmp_path):
     assert code == 1, out
     assert [e["constant"] for e in out["incorrect"]] == ["LIMIT", "LINKED"], out
     assert out["incorrect"][0]["differences"] == ["Blood has 6, C has 5"], out
-    assert [e["constant"] for e in out["correct"] if "constant" in e] == ["NEGATIVE", "HUGE", "SHADOWED"], out
+    assert [e["constant"] for e in out["correct"] if "constant" in e] == [
+        "NEGATIVE",
+        "EXPRESSION",
+        "HUGE",
+        "SHADOWED",
+    ], out
     unchecked = [e["constant"] for e in out["unchecked"]]
-    assert unchecked == ["EXPRESSION", "NAMESPACED", "MACRO", "NS_LINKED", "INCLUDED"], out
+    assert unchecked == ["NAMESPACED", "MACRO", "NS_LINKED", "INCLUDED"], out
     assert any(e.get("function") == "S.g" for e in out["correct"]), out
 
 
