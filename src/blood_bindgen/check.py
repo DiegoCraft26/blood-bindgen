@@ -464,8 +464,8 @@ class Checker:
                     detail += f"; did you mean {matches[0]}?"
                 raise Failure("unknown name in --struct", "pass --struct BloodStruct=CStruct", [detail])
         self.uses: dict[str, list] = {}  # Blood struct -> C records it stands for in signatures
-        self.pointer_uses: set[str] = set()  # Blood structs passed behind a single-object pointer
-        self.non_pointer_uses: set[str] = set()  # Blood structs passed by value or as an array
+        self.pointer_uses: set[str] = set()  # Blood structs passed to C behind a single-object pointer
+        self.non_pointer_uses: set[str] = set()  # passed by value, as an array, or behind a pointer from C
         self.embedded: set[str] = set()  # Blood structs embedded by value in another @repr(C) struct or union
         for s in structs.values():
             if s.repr in ("C", UNION) or s.name in chosen:
@@ -504,6 +504,8 @@ class Checker:
 
     def declared(self, t: Type):
         """A type that the files do not declare can be anything."""
+        if t.name == "str":
+            raise Unknown("str cannot cross the C ABI: use std.ffi.CStr or [u8]")
         if t.name not in (*SCALARS, *POINTERS, *self.structs, *self.enums, "()", "[]", "CStr", "Option", "fn"):
             raise Unknown(f"{text(t)} is not declared in the files given")
 
@@ -610,12 +612,12 @@ class Checker:
         self.notes.append(f"{c.spelling} is passed as its only member")
         return member
 
-    def value(self, b: Type, c, bytes_ok: bool = False, to_c: bool = False):
+    def value(self, b: Type, c, bytes_ok: bool = False, to_c: bool = False, returned: bool = False):
         """`to_c`: Blood hands the value to C, and does not get it from C."""
         optional = b.name == "Option" and len(b.args) == 1
         if optional:
             b = b.args[0]
-            if b.name not in (*POINTERS, "CStr") and not self.handle(b.name):
+            if not (returned and b == Type("str")) and b.name not in (*POINTERS, "CStr") and not self.handle(b.name):
                 raise Unknown(f"Option<{text(b)}> has no C equivalent")
         c = self.only_member(b, c.get_canonical())
         if c.kind in FOREIGN:
@@ -643,14 +645,18 @@ class Checker:
                 raise Unknown(f"C takes {c.spelling}: nothing says it holds a string")
             if not pointer or (pointee.kind not in BYTES and integer(pointee) != "u8"):
                 raise differ
+        elif optional and returned and b == Type("str"):
+            if not pointer or pointee.kind not in CHARS:
+                raise Wrong(f"Blood has Option<str>, C has {c.spelling}")
+            return
         elif b.name in ("Ptr", "MutPtr") and len(b.args) == 1:
             if not pointer:
                 raise differ
-            self.target(b.args[0], c.get_pointee())
+            self.target(b.args[0], c.get_pointee(), to_c=to_c)
         elif b.name == "CFn" and len(b.args) == 1 and b.args[0].name == "fn":
             if not pointer:
                 raise differ
-            self.function_pointer(b, pointee)
+            self.function_pointer(b, pointee, to_c=to_c)
         elif b.name in SCALARS:
             kind, size, signed = SCALARS[b.name]
             if b.name == "u64" and pointer:
@@ -703,7 +709,7 @@ class Checker:
             raise Wrong(f"{text(b)} takes {self.layout_of(b)[0]} bytes, C's {c.spelling} takes {c.get_size()}{hint}")
         self.value(b, c, bytes_ok, to_c)
 
-    def target(self, b: Type, c, in_array: bool = False):
+    def target(self, b: Type, c, in_array: bool = False, to_c: bool = False):
         """What a raw pointer points to."""
         c = c.get_canonical()
         if c.kind == T.VOID:
@@ -723,7 +729,7 @@ class Checker:
             if self.placeholder(b.name):
                 self.stands_for(b.name, c)
             else:
-                self.same_struct(b.name, c, by_pointer=not in_array)
+                self.same_struct(b.name, c, by_pointer=to_c and not in_array)
         elif c.kind in FUNCTION_TYPES:
             raise Unknown("pointer to a function")
         elif c.kind == T.CONSTANTARRAY and b.name == "[]" and b.extra is not None:
@@ -739,7 +745,7 @@ class Checker:
             raise Wrong(f"Blood has {text(b)}, C has {c.spelling}")
         self.target(b.args[0], innermost(c)[0], in_array=True)
 
-    def function_pointer(self, b: Type, c):
+    def function_pointer(self, b: Type, c, to_c: bool = True):
         c = c.get_canonical()
         if c.kind in (T.VOID, T.FUNCTIONNOPROTO):
             raise Unknown("C gives no prototype for this function pointer")
@@ -747,9 +753,9 @@ class Checker:
             raise Wrong(f"Blood has {text(b)}, C points to {c.spelling}")
         if CONVENTIONS.search(c.spelling):
             raise Unknown(f"C calls {c.spelling} in a way that Blood does not")
-        self.callback(b.args[0], c)
+        self.callback(b.args[0], c, to_c=to_c)
 
-    def callback(self, b: Type, c):
+    def callback(self, b: Type, c, to_c: bool = True):
         args = list(c.argument_types())
         if odd := [a for _, a in b.args if a.name in ("[]", "closure", "Ctx")]:
             raise Unknown(f"a callback with a {text(odd[0])} parameter")
@@ -770,7 +776,7 @@ class Checker:
                 pointee = record.get_pointee()
                 if pointee.is_const_qualified():
                     raise Unknown(f"C passes {t.spelling}, const, and Blood may write to it")
-                self.lend(a.name, mode, record, pointee.get_canonical(), False)
+                self.lend(a.name, mode, record, pointee.get_canonical(), False, to_c=False)
             elif record.kind == T.RECORD:
                 self.declared(a)
                 if self.handle(a.name):
@@ -784,7 +790,7 @@ class Checker:
         if (result.kind == T.VOID) != (b.extra in (None, Type("()"))):
             raise Wrong(f"the callback returns {result.spelling} in C")
         if result.kind != T.VOID:
-            self.result(b.extra, result, to_c=True)
+            self.result(b.extra, result, to_c=to_c)
         if c.is_function_variadic():
             raise Suspect(f"C calls {c.spelling}, and Blood cannot write the `...`")
 
@@ -802,7 +808,7 @@ class Checker:
                 raise Wrong(f"Blood returns {text(b)}, C returns {c.spelling} by value")
             self.lend(b.name, "move", c, None, False)
         else:
-            self.value(b, c, to_c=to_c)
+            self.value(b, c, to_c=to_c, returned=not to_c)
 
     # Structs
 
@@ -1086,7 +1092,7 @@ class Checker:
             except (Unknown, ValueError) as e:  # ValueError: libclang cannot name a type
                 (wrong if self.strict and isinstance(e, Suspect) else unknown).append(f"{where}: {e}")
 
-    def lend(self, name: str, mode: str, c, pointee, const: bool):
+    def lend(self, name: str, mode: str, c, pointee, const: bool, to_c: bool = True):
         """`s: S` is `const S *`, `mut s: S` is `S *`, `move s: S` is `S`."""
         if mode == "move":
             self.non_pointer_uses.add(name)
@@ -1112,7 +1118,7 @@ class Checker:
                 raise Unknown(f"Blood passes a pointer to {name}, C takes {c.spelling}: they are not compared")
             raise Wrong(f"Blood passes a pointer to {name}, C takes {c.spelling}")
         single_pointer = c.kind in C_POINTERS or (c.kind == T.CONSTANTARRAY and c.element_count == 1)
-        self.same_struct(name, pointee, by_pointer=single_pointer)
+        self.same_struct(name, pointee, by_pointer=to_c and single_pointer)
         if mode != "mut" and not const:
             raise read_only_loan(c)
 
