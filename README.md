@@ -120,16 +120,17 @@ The counts depend on the version of the library. The programs in [examples](exam
 blood-bindgen generate HEADER --name NAME [-o DIR | --dry-run] [--lib LIB] [--allow GLOB]
                        [--exclude GLOB] [--include HEADER] [-I DIR] [-D MACRO] [--wrap]
                        [--pointer FUNCTION.PARAM] [--array FUNCTION.PARAM]
-                       [--variadic FUNCTION=TYPE,...] [--pkg-config NAME]
+                       [--variadic FUNCTION=TYPE,...] [--pkg-config NAME] [--std STD]
 blood-bindgen verify DIR [--link] [-L DIR]
 blood-bindgen check HEADER BINDINGS... [--include HEADER] [-I DIR] [-D MACRO] [--struct BLOOD=C] [--fail-on-unchecked]
-                    [--pkg-config NAME] [--std STD]
+                    [--pkg-config NAME] [--format FORMAT] [--std STD]
 ```
 
 - With `--fail-on-unchecked`, `check` exits with status 1 if it cannot verify a declaration. By default it lists
   these declarations in `unchecked` and fails only for incorrect declarations or errors.
 - `--lib` is the linker name, as in `-lz`. Only `verify --link` checks it: it links a small C program, and says which
   functions the installed library lacks. `-L` is the folder of the library, if the linker does not find it.
+- `generate --std STD` sets the C language standard passed to clang when reading the header (for example, `--std c11`).
 - `--pkg-config gobject-2.0` adds the `-I`, `-D` and `--lib` that `pkg-config` gives, and `verify --link` uses its `-L`.
   For a library from Homebrew, add `-I /opt/homebrew/include`, and put
   `macos: Link { ld_flags: ["-L/opt/homebrew/lib"] }` in the `ffi` of your own package.
