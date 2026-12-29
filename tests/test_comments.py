@@ -112,6 +112,10 @@ CASES = {
     "invalid_row": ("#define A 1 /* (INVALID)     warn data */\n", {}),
     "divider": ("/* The ones above are old. Those below are new.\n */\nvoid f(void);\n", {}),
     "plural_structs": ("/* Data structures for drawing. */\nstruct s { int x; };\n", {}),
+    "doxygen_bold_italic": (
+        "/** Returns \\b true if \\em valid, @e ready, or @b false. */\nint is_valid(void);\n",
+        {"is_valid": "Returns **true** if *valid*, *ready*, or **false**."},
+    ),
     "midline_deprecated": (
         "/** Divides. \\deprecated use div2 */\nint f(int a);\n",
         {"f": "Divides.\nDeprecated: use div2"},
