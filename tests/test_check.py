@@ -92,7 +92,7 @@ def test_wrong_bindings(good, bad, broken, tmp_path):
         ('= "ticks"', '= "tocks"', "Hand.ticks", "no function with the symbol tocks"),
         ("mut r: Rect", "r: Rect", "Hand.grow", "not const"),
         ("fn area(r: Rect)", "fn area(r: other.Thing)", "Hand.area", "not declared in the files given"),
-        ("by: i32", "by: str", "Hand.grow", "not declared in the files given"),
+        ("by: i32", "by: str", "Hand.grow", "std.ffi.CStr"),
         ("fn grow(mut r: Rect, by: i32)", "fn grow(mut r: Rect, by: (i32) -> i32)", "Hand.grow", "closure"),
         ("@repr(C) @derive(Copy)\npub struct Vector", "pub struct Vector", "Vector", "not @repr(C)"),
     ],
@@ -1815,3 +1815,28 @@ def test_blood_enum_compared_in_signature_and_with_struct_flag(tmp_path):
     (tmp_path / "bad_enum.blood").write_text("@repr(i32)\npub enum Color { Red = 0, Green = 1 }\n")
     code, out, _ = cli("check", "x.h", "bad_enum.blood", "--struct", "Color=color", cwd=tmp_path)
     assert code == 1 and [e["enum"] for e in out["incorrect"]] == ["Color"], out
+
+
+def test_option_str_result_and_str_parameter(tmp_path):
+    (tmp_path / "x.h").write_text(
+        "const char *get_const(const char *s);\n"
+        "char *get_mut(void);\n"
+        "int get_int(void);\n"
+        "int take_str(const char *s);\n"
+    )
+    (tmp_path / "x.blood").write_text(
+        "extern service C {\n"
+        '    fn get_const(s: std.ffi.CStr) -> Option<str> = "get_const"\n'
+        '    fn get_mut() -> Option<str> = "get_mut"\n'
+        '    fn get_int() -> Option<str> = "get_int"\n'
+        '    fn take_str(s: str) -> i32 = "take_str"\n'
+        "}\n"
+    )
+    code, out = check(tmp_path, (tmp_path / "x.blood").read_text(), tmp_path / "x.h")
+    assert code == 1 and not out["ok"], out
+    assert sorted(names(out["correct"])) == ["C.get_const", "C.get_mut"], out
+    assert names(out["incorrect"]) == ["C.get_int"], out
+    assert "Option<str>" in out["incorrect"][0]["differences"][0], out
+    assert names(out["unchecked"]) == ["C.take_str"], out
+    why = out["unchecked"][0]["why"]
+    assert "str" in why and "std.ffi.CStr" in why and "[u8]" in why, out
