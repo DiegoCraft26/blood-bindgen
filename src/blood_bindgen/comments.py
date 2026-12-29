@@ -315,7 +315,7 @@ def line_breaks(lines: list[str]) -> list[str]:
                 continue
             # `\note` and its kin are commands of their own, not a break and `ote`.
             if (
-                ch == "\\"
+                ch in ("\\", "@")
                 and line[i + 1 : i + 2] == "n"
                 and not re.match(r"(?:ote|ame|amespace|ewpage|osubgrouping)\b", line[i + 2 :])
             ):
