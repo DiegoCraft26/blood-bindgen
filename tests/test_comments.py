@@ -239,6 +239,27 @@ CASES = {
         "/** @ingroup window\n *\n * Closes it. */\nvoid h(void);\n",
         {"f": "Opens a window.", "h": "Closes it."},
     ),
+    "doxygen_line_break": (
+        "/** First sentence.\\nSecond sentence. */\nint f(void);\n",
+        {"f": "First sentence.\nSecond sentence."},
+    ),
+    "doxygen_line_break_quoted": (
+        "/** Use \"\\n\" or '\\n' for a newline.\\nNext line. */\nint f(void);\n",
+        {"f": "Use \"\\n\" or '\\n' for a newline.\nNext line."},
+    ),
+    "doxygen_line_break_in_code": (
+        '/** First.\\nSecond.\n * @code\n * puts("\\n"); \\n\n * @endcode\n */\nint f(void);\n',
+        {"f": 'First.\nSecond.\n```c\nputs("\\n"); \\n\n```'},
+    ),
+    "doxygen_line_break_paragraph": (
+        "/** First. \\n\\n Second. \\note Care. */\nint f(void);\n",
+        {"f": "First.\n\nSecond.\nNote: Care."},
+    ),
+    "doxygen_line_break_apostrophe": ("/** Don't stop.\\nGo. */\nint f(void);\n", {"f": "Don't stop.\nGo."}),
+    "doxygen_line_break_at_line_end": (
+        "/** First.\\n\n * Second. */\nint f(void);\n",
+        {"f": "First.\nSecond."},
+    ),
 }
 
 
