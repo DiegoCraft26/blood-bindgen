@@ -2,7 +2,9 @@
 
 ## Unreleased
 
-- `generate` translates Doxygen `@i`/`\i` to italics and leaves italic commands inside code spans unchanged.
+- `generate` translates Doxygen `@i`/`\i` to italics and leaves italic commands inside code spans unchanged (by @mzbgq29-ui).
+- The GitHub Action marks allowed unchecked entries in `GITHUB_STEP_SUMMARY` (by @nikhiljangid120).
+- `check` ignores trailing semicolons on `const` declarations (by @a83554350-ship-it).
 - `check` evaluates parenthesized floating-point constants like `(1.5)` and `-(1.5)` (by @Alexander683).
 - `check --format text` marks entries allowed by `--allow-unchecked` as `unchecked, allowed` (by @nikhiljangid120).
 - `check` reports clearer slice/`@ptr` mismatch diagnostics and keeps later parameters aligned (by @Alexander683).
@@ -15,6 +17,7 @@
 - `check` parses hexadecimal, octal, and binary fixed array lengths like `[u8; 0x10]` (by @Alexander683).
 - `check` compares an `-> Option<str>` result with C's `char *`, and says why a bare `str` cannot cross the C ABI (by
   @Alexander683).
+- The GitHub Action keeps its JSON format and failure options when `args` contains `--` (by @binaryguru101).
 - The GitHub Action no longer fails a passing check when `args` has `--format text` (by @Alexander683).
 - With `fail-on-unchecked`, the Action marks each unchecked entry, and the step summary lists them (by @rajatkolhapure).
 

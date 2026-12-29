@@ -1207,6 +1207,83 @@ def test_constants(blood, kind, tmp_path):
     assert code == (kind == "incorrect")
 
 
+def test_constants_with_trailing_semicolon(tmp_path):
+    (tmp_path / "x.h").write_text(
+        "#define PLAIN 42\n"
+        "#define COMMENTED 42\n"
+        "#define EXPR ((1 << 2) | (1 << 0))\n"
+        "#define NEWLINE_SEMI 42\n"
+        "#define HEX_VAL 0x2a\n"
+        "#define NEG_VAL -7\n"
+        '#define TEXT "a;b"\n'
+        "#define FIRST_ONE 1\n"
+        "#define SECOND_TWO 2\n"
+        "#define WRONG 42\n"
+        "#define EMPTY 0\n"
+        "#define UNTYPED 42\n"
+    )
+    (tmp_path / "x.blood").write_text(
+        "pub const PLAIN: i32 = 42;\n"
+        "pub const COMMENTED: i32 = 42; // comment\n"
+        "pub const EXPR: i32 = (1 << 2) | (1 << 0);\n"
+        "pub const NEWLINE_SEMI: i32 = 42\n"
+        ";\n"
+        "pub const HEX_VAL: u32 = 0x2a;\n"
+        "pub const NEG_VAL: i32 = -7;\n"
+        'pub const TEXT: str = "a;b"; // comment with ;\n'
+        "const FIRST_ONE: i32 = 1; const SECOND_TWO: i32 = 2;\n"
+        "pub const WRONG: i32 = 99;\n"
+        "pub const EMPTY: i32 = ;\n"
+        "pub const UNTYPED = 42;\n"
+    )
+    code, out, _ = cli("check", "x.h", "x.blood", cwd=tmp_path)
+    assert code == 1, out
+    assert [e["constant"] for e in out["correct"]] == [
+        "PLAIN",
+        "COMMENTED",
+        "EXPR",
+        "NEWLINE_SEMI",
+        "HEX_VAL",
+        "NEG_VAL",
+        "TEXT",
+        "FIRST_ONE",
+        "SECOND_TWO",
+        "UNTYPED",
+    ], out
+    assert [e["constant"] for e in out["incorrect"]] == ["WRONG"], out
+    assert [e["constant"] for e in out["unchecked"]] == ["EMPTY"], out
+
+
+@pytest.mark.parametrize(
+    "blood, expected",
+    [
+        ("pub const A: i32 = 42;", [("A", 42)]),
+        ("pub const A: i32 = 42; // comment", [("A", 42)]),
+        ("pub const A: i32 = (1 << 2) | (1 << 0);", [("A", 5)]),
+        ("pub const A: i32 = 42\n;", [("A", 42)]),
+        ("pub const A: i32 = 42\n    // comment\n;", [("A", 42)]),
+        ('pub const S: str = "a;b"; // ;', [("S", "a;b")]),
+        ("pub const H: u32 = 0x2a;", [("H", 42)]),
+        ("pub const N: i32 = -7;", [("N", -7)]),
+        ("pub const A: i32 = 42;\r\n", [("A", 42)]),
+        ("const A = 42;", [("A", 42)]),
+        ("const A: i32 = 1; const B: i32 = 2;", [("A", 1), ("B", 2)]),
+        ("const A: i32 = 1; pub const B: i32 = 2;", [("A", 1), ("B", 2)]),
+        ("const A: i32 = 42\n; const B: i32 = 7;", [("A", 42), ("B", 7)]),
+        ("const A: i32 = 1; fn f() { const INNER: i32 = 9; } const B: i32 = 2;", [("A", 1), ("B", 2)]),
+        ("const A: i32 = ;", [("A", None)]),
+        ("const A: i32 = 1; const B: i32 = ;", [("A", 1), ("B", None)]),
+        ("const A: i32 = 1 + ;", [("A", None)]),
+        ("const A: i32 = { 1; 2 };", [("A", None)]),
+        ("const A: i32 = 5;\n    | 2", [("A", 5)]),
+        ("const A: i32 = 5\n    | 2;", [("A", None)]),
+    ],
+)
+def test_source_constants_trailing_semicolon_edges(blood, expected):
+    got = [(c.name, c.value) for c in source.constants([blood])]
+    assert got == expected
+
+
 SHIM = """#include <cstdint>
 #include <string>
 #include <vector>

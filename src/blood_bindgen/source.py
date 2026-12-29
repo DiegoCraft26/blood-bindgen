@@ -813,6 +813,9 @@ def constant(t: Tokens, text: str, found: list[Constant], off: bool):
             stop = bisect.bisect_left(t.offsets, end) if end >= 0 else len(t.items)
             if stop < len(t.items) and re.match(r"[^\w@]", t.items[stop]):  # `| 2` on the next line goes on
                 stop += 1
-            found.append(Constant(name, kind, typed(t.items[t.at : stop], kind), at))
+            items = t.items[t.at : stop]
+            if ";" in items:
+                items = items[: items.index(";")]
+            found.append(Constant(name, kind, typed(items, kind), at))
     finally:
         t.at = start  # so that the brackets are counted

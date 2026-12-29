@@ -151,9 +151,24 @@ def test_check_format_text_and_default_json(tmp_path):
 def test_action_keeps_json_when_args_passes_format_text(tmp_path):
     (tmp_path / "x.h").write_text("int f(int a);\n")
     (tmp_path / "x.blood").write_text("extern service L {\n    fn f(a: i32) -> i32\n}\n")
-    for args in ("--format text", "--format=text"):
+    for args in ("--format text", "--format=text", "--", "--format text --"):
         code, lines = step(tmp_path, "x.blood", args)
         assert (code, lines) == (0, ["1 correct, 0 incorrect, 0 unchecked"]), (args, code, lines)
+
+
+def test_binding_after_separator(tmp_path):
+    (tmp_path / "x.h").write_text("int f(int a);\n")
+    (tmp_path / "x.blood").write_text("extern service L {\n    fn f(a: i32) -> i32\n}\n")
+    (tmp_path / "-other.blood").write_text("// extra bindings\n")
+    assert step(tmp_path, "x.blood", "-- -other.blood") == (0, ["1 correct, 0 incorrect, 0 unchecked"])
+
+
+def test_fail_on_unchecked_before_separator(tmp_path):
+    (tmp_path / "x.h").write_text("int f(int a);\n")
+    (tmp_path / "x.blood").write_text("extern service L {\n    fn h()\n}\n")
+    code, lines = step(tmp_path, "x.blood", "--", extra_env={"FAIL_ON_UNCHECKED": "true"})
+    assert code == 1
+    assert lines[0].startswith("::error file=x.blood,line=2::L.h: "), lines
 
 
 def test_action_allows_expected_unchecked_via_args(tmp_path):
@@ -169,3 +184,20 @@ def test_action_allows_expected_unchecked_via_args(tmp_path):
     assert not any(line.startswith("::error") and "L.h:" in line for line in lines), lines
     assert lines[0].startswith("not checked: L.h (x.blood:3): "), lines
     assert lines[1].startswith("::error file=x.blood,line=4::L.extra: "), lines
+
+
+def test_action_step_summary_marks_allowed_unchecked(tmp_path):
+    (tmp_path / "x.h").write_text("int f(int a);\n")
+    (tmp_path / "x.blood").write_text("extern service L {\n    fn f(a: i32) -> i32\n    fn h()\n    fn extra()\n}\n")
+    summary = tmp_path / "summary.md"
+    code, _ = step(
+        tmp_path,
+        "x.blood",
+        "--allow-unchecked 'L.h'",
+        extra_env={"FAIL_ON_UNCHECKED": "true", "GITHUB_STEP_SUMMARY": str(summary)},
+    )
+    assert code == 1
+    rows = [line for line in summary.read_text(encoding="utf-8").splitlines() if line.startswith("| `L.")]
+    assert len(rows) == 2, rows
+    assert rows[0].startswith("| `L.h` |") and rows[0].endswith(" (allowed) |"), rows
+    assert rows[1].startswith("| `L.extra` |") and not rows[1].endswith(" (allowed) |"), rows
