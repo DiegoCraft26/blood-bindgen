@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `check` evaluates floating-point arithmetic constant expressions like `1.0 / 2.0` and `2.0 * 3.0` (by
+  @nikhiljangid120).
 - `generate` translates Doxygen `@section`, `@subsection`, and `@subsubsection` to Markdown headings (by @zgndia).
 - `generate` translates Doxygen `@i`/`\i` to italics and leaves italic commands inside code spans unchanged (by @mzbgq29-ui).
 - The GitHub Action marks allowed unchecked entries in `GITHUB_STEP_SUMMARY` (by @nikhiljangid120).

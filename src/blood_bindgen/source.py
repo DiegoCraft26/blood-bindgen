@@ -745,6 +745,95 @@ def _eval_bool_expr(text: str) -> int | None:
     return int(result) if idx == len(toks) else None
 
 
+def _eval_float_expr(text: str) -> float | None:
+    """Safely evaluate floating-point arithmetic const expressions (`+`, `-`, `*`, `/`, parens)."""
+    pos, n = 0, len(text)
+    toks: list[tuple[str, float | None]] = []
+    saw_float = False
+    while pos < n:
+        ch = text[pos]
+        if ch.isspace():
+            pos += 1
+            continue
+        if ch in "+-*/()":
+            toks.append((ch, None))
+            pos += 1
+            continue
+        if m := NUMBER.match(text, pos):
+            digits = m[2].replace("_", "")
+            is_hex_float = digits.lower().startswith("0x") and "p" in digits.lower()
+            is_dec_float = digits[:2].lower() not in ("0x", "0o", "0b") and bool(m[4] or m[5])
+            if not (is_hex_float or is_dec_float):
+                return None
+            saw_float = True
+            sign = -1.0 if m[1] == "-" else 1.0
+            val = sign * (float.fromhex(digits) if is_hex_float else float(digits))
+            toks.append(("FLOAT", val))
+            pos = m.end()
+            continue
+        return None
+    if not toks or not saw_float:
+        return None
+
+    idx = 0
+
+    def peek() -> str | None:
+        return toks[idx][0] if idx < len(toks) else None
+
+    def parse_add() -> float:
+        nonlocal idx
+        val = parse_mul()
+        while peek() in ("+", "-"):
+            op = toks[idx][0]
+            idx += 1
+            rhs = parse_mul()
+            val = val + rhs if op == "+" else val - rhs
+        return val
+
+    def parse_mul() -> float:
+        nonlocal idx
+        val = parse_unary()
+        while peek() in ("*", "/"):
+            op = toks[idx][0]
+            idx += 1
+            rhs = parse_unary()
+            if op == "/":
+                if rhs == 0.0:
+                    raise ValueError
+                val = val / rhs
+            else:
+                val = val * rhs
+        return val
+
+    def parse_unary() -> float:
+        nonlocal idx
+        t = peek()
+        if t == "-":
+            idx += 1
+            return -parse_unary()
+        if t == "+":
+            idx += 1
+            return parse_unary()
+        if t == "FLOAT":
+            val = toks[idx][1]
+            idx += 1
+            return val  # type: ignore[return-value]
+        if t == "(":
+            idx += 1
+            val = parse_add()
+            if peek() != ")":
+                raise ValueError
+            idx += 1
+            return val
+        raise ValueError
+
+    try:
+        result = parse_add()
+    except ValueError:
+        return None
+    return result if idx == len(toks) else None
+
+
 def literal(tokens: list[str]) -> int | float | str | None:
     text = "".join(tokens)
     if text in ("true", "false"):
@@ -756,6 +845,8 @@ def literal(tokens: list[str]) -> int | float | str | None:
     expr_text = " ".join(tokens).replace("< <", "<<").replace("> >", ">>")
     if (expr_val := _eval_int_expr(expr_text)) is not None:
         return expr_val
+    if (float_val := _eval_float_expr(text)) is not None:
+        return float_val
     if bits := re.fullmatch(r"std\.f(32|64)\.from_bits\(0x([\da-f_]+)(?:u32|u64)?\)", text):  # as `generate` writes it
         size = int(bits[1]) // 8
         return struct_.unpack({4: "<f", 8: "<d"}[size], int(bits[2].replace("_", ""), 16).to_bytes(size, "little"))[0]

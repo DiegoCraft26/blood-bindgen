@@ -2204,7 +2204,7 @@ def test_parenthesized_float_constants(tmp_path):
     ), out
 
     # Malformed or unbalanced parenthesized floats stay unchecked without crashing.
-    for bad in ("(1.5", "(1.5))", "()", "(1.5) + (1.5)"):
+    for bad in ("(1.5", "(1.5))", "()"):
         code, out = check(tmp_path, f"const POS: f64 = {bad}\n", tmp_path / "x.h")
         assert (code, out["correct"], out["incorrect"], [e["constant"] for e in out["unchecked"]]) == (
             0,
@@ -2212,3 +2212,49 @@ def test_parenthesized_float_constants(tmp_path):
             [],
             ["POS"],
         ), (bad, out)
+
+
+def test_float_arithmetic_constants(tmp_path):
+    (tmp_path / "x.h").write_text(
+        "#define HALF (1.0 / 2.0)\n"
+        "#define SIX (2.0 * 3.0)\n"
+        "#define SUM (1.0 + 2.5)\n"
+        "#define PAREN ((1.5) + (1.5))\n"
+        "#define NEG (1.0 + -2.0)\n"
+        "#define PREC ((1.0 + 2.0) * 3.0)\n"
+        "#define HEX_MUL (0x1p2 * 2.0)\n"
+        "#define THIRD (1.0f / 3.0f)\n"
+        "#define WRONG 2.0\n"
+    )
+    bindings = (
+        "const HALF: f64 = 1.0 / 2.0\n"
+        "const SIX: f64 = 2.0 * 3.0\n"
+        "const SUM: f64 = 1.0 + 2.5\n"
+        "const PAREN: f64 = (1.5) + (1.5)\n"
+        "const NEG: f64 = 1.0 + -2.0\n"
+        "const PREC: f64 = (1.0 + 2.0) * 3.0\n"
+        "const HEX_MUL: f64 = 0x1p2 * 2.0\n"
+        "const THIRD: f32 = 1.0f32 / 3.0f32\n"
+        "const WRONG: f64 = 1.0 + 2.0\n"
+        "const DIV_ZERO: f64 = 1.0 / 0.0\n"
+    )
+    (tmp_path / "z.h").write_text("#define DIV_ZERO 0.0\n")
+    code, out = check(tmp_path, bindings, tmp_path / "x.h")
+    assert (
+        code,
+        [e["constant"] for e in out["correct"]],
+        [e["constant"] for e in out["incorrect"]],
+        [e["constant"] for e in out["unchecked"]],
+    ) == (
+        1,
+        ["HALF", "SIX", "SUM", "PAREN", "NEG", "PREC", "HEX_MUL", "THIRD"],
+        ["WRONG"],
+        [],
+    ), out
+    code, out = check(tmp_path, "const DIV_ZERO: f64 = 1.0 / 0.0\n", tmp_path / "z.h")
+    assert (code, out["correct"], out["incorrect"], [e["constant"] for e in out["unchecked"]]) == (
+        0,
+        [],
+        [],
+        ["DIV_ZERO"],
+    ), out
