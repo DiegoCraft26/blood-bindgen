@@ -56,6 +56,7 @@ def arguments(argv):
     g.add_argument("--wrap", action="store_true", help="add C wrappers for static inline functions, variables, ...")
     g.add_argument("--dry-run", action="store_true", help="inspect the JSON report without writing files")
     g.add_argument("-o", dest="out", metavar="DIR", help="folder of the package to write")
+    g.add_argument("--std", help="language standard of HEADER, such as c++20 or c23")
     v = commands.add_parser("verify", help="check a generated package against the C header")
     v.add_argument("dir", help="the folder that `generate -o` wrote")
     v.add_argument("--link", action="store_true", help="also check that the installed library has the functions")
