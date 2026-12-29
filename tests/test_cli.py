@@ -657,3 +657,21 @@ def test_check_allow_unchecked_globs_and_stale_warning(tmp_path):
     (tmp_path / "x.blood").write_text(bindings.replace("fn ok(a: i32) -> i32", "fn bad(a: i64) -> i32"))
     code, out, _ = cli(*base, *allow_all, cwd=tmp_path)
     assert code == 1 and not out["ok"] and out["incorrect"], out
+
+
+def test_format_check_text_marks_allowed_unchecked():
+    from blood_bindgen.cli import format_check_text
+
+    report = {
+        "ok": True,
+        "correct": [{"function": "ok"}],
+        "incorrect": [],
+        "unchecked": [
+            {"file": "b.blood", "line": 3, "function": "allowed_fn", "why": "missing", "allowed": True},
+            {"file": "b.blood", "line": 7, "function": "blocked_fn", "why": "other"},
+        ],
+    }
+    lines = format_check_text(report)
+    assert lines[0] == "b.blood:3: allowed_fn: unchecked, allowed (missing)"
+    assert lines[1] == "b.blood:7: blocked_fn: unchecked (other)"
+    assert lines[2] == "1 correct, 0 incorrect, 2 unchecked"
