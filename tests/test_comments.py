@@ -418,6 +418,42 @@ def test_the_last_define_wins(tmp_path):
     assert docs(tmp_path, source, **{"inc.h": "#define N 1 /* internal */\n"}) == {}
 
 
+@pytest.mark.parametrize(
+    ("lines", "expected"),
+    [
+        (["Public docs.", "@internal", "secret", "@endinternal"], ["Public docs."]),
+        (["Public docs.", r"\internal", "secret", r"\endinternal", "More."], ["Public docs.", "More."]),
+        (["Public. @internal secret", "secret @endinternal More."], ["Public.", "More."]),
+        (["Before @internal secret @endinternal after."], ["Before after."]),
+        (["Public docs.", "@internal", "@param x secret"], ["Public docs."]),  # it ends with the comment
+        (["Public docs.", "@endinternal", "More."], ["Public docs.", "More."]),
+        (["`@internal` hides notes.", "Mail me@internal.org."], ["`@internal` hides notes.", "Mail me@internal.org."]),
+        (["Run `grep @internal src`.", "Public."], ["Run `grep @internal src`.", "Public."]),
+        (["Use ``a", "@internal b`` here.", "Public."], ["Use ``a", "@internal b`` here.", "Public."]),
+        (["```", "@internal", "", "x();", "```", "Public."], ["```", "@internal", "", "x();", "```", "Public."]),
+        (["```x```", "@internal", "secret"], ["```x```"]),
+        (["A stray ` here.", "", "@internal `secret`", "@endinternal", "Public."], ["A stray ` here.", "", "Public."]),
+        (["@internal", "a stray ` secret.@endinternal", "Public `x`."], ["Public `x`."]),
+        ([r"Public.\n@internal secret", "secret"], ["Public."]),
+        ([r"Public.@n@internal secret\n@endinternal More."], ["Public.", "More."]),
+        (["Public (@internal secret @endinternal) docs."], ["Public () docs."]),
+        ([r"Write @@internal or \\internal.", "Public."], [r"Write @@internal or \\internal.", "Public."]),
+    ],
+)
+def test_internal_notes_dropped(lines, expected):
+    assert comments.translated(lines) == expected
+
+
+def test_internal_notes_and_code_blocks():
+    example = ["@code", "@internal", "x();", "@endinternal", "@endcode"]
+    fence = "```c\n@internal\nx();\n@endinternal\n```"
+    assert comments.clean(["Public docs.", *example]) == f"Public docs.\n{fence}"
+    # A code block inside the notes goes with them, and does not end them.
+    assert comments.clean(["Public docs.", "@internal", *example, "secret", "@endinternal", "More."]) == (
+        "Public docs.\nMore."
+    )
+
+
 def test_section_headings():
     assert comments.translated(
         [

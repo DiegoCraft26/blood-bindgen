@@ -2358,3 +2358,16 @@ def test_const_references_earlier_consts(tmp_path):
         [],
         ["FWD", "CYC_A", "CYC_B"],
     ), out
+
+
+def test_check_float_exponent_underscores(tmp_path):
+    """Decimal float constants with underscores in exponents are checked."""
+    (tmp_path / "exp.h").write_text("#define BIG 1.0e10\n#define BIG_DEC 1000.0e10\n#define SMALL 1.0e-10\n")
+    bindings = "const BIG: f64 = 1e+1_0\nconst BIG_DEC: f64 = 1_000.0e+1_0\nconst SMALL: f64 = 1e-1_0\n"
+    code, out = check(tmp_path, bindings, tmp_path / "exp.h")
+    assert (code, [e["constant"] for e in out["correct"]], out["incorrect"], out["unchecked"]) == (
+        0,
+        ["BIG", "BIG_DEC", "SMALL"],
+        [],
+        [],
+    ), out
