@@ -16,7 +16,7 @@ TOKEN = re.compile(
 DOXYGEN = re.compile(r"/\*\*(?!\*)|/\*!|///(?!/)|//!")
 TRAILING_ONLY = re.compile(r"(/\*[*!]|//[/!])<")
 # A comment with one of these is about a file or a group.
-GROUP = re.compile(r"[@\\]([{}]|(file|name|defgroup|addtogroup|weakgroup)\b)")
+GROUP = re.compile(r"[@\\]([{}]|(file|class|defgroup|addtogroup|weakgroup)\b)")
 LICENSE = re.compile(r"SPDX-License|Copyright\s*(\(c\)|©|\d{4})", re.I)
 # A directive or a prototype that somebody commented out.
 CODE = re.compile(r"\s*(#\s*(define|undef|include|if|ifn?def|endif)\b.*|[\w *]+\([^()]*\)\s*;\s*)")
