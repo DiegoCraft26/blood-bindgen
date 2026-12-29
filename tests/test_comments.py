@@ -117,8 +117,8 @@ CASES = {
         {"is_valid": "Returns **true** if *valid*, *ready*, or **false**."},
     ),
     "doxygen_p_c_a_non_word": (
-        '/** Pass @p *size bytes, open with \\c "rb" or @c \'x\'. */\nint open_stream(int *size);\n',
-        {"open_stream": 'Pass `*size` bytes, open with `"rb"` or `\'x\'`.'},
+        "/** Pass @p *size bytes, open with \\c \"rb\" or @c 'x'. */\nint open_stream(int *size);\n",
+        {"open_stream": "Pass `*size` bytes, open with `\"rb\"` or `'x'`."},
     ),
     "doxygen_member_access": (
         "/** Access @p ctx->fd or @p cfg.flags. See \\c a->b.c, then @c x. */\nint read_fd(void *ctx);\n",
@@ -148,6 +148,20 @@ CASES = {
     "midline_extra_titled_tags": (
         "/** Connects. @details More info. \\remark Keep open. @attention Care. @result Zero. */\nint connect(void);\n",
         {"connect": "Connects.\nDetails: More info.\nNote: Keep open.\nAttention: Care.\nReturns: Zero."},
+    ),
+    "contract_tags": (
+        "/** Opens a stream.\n * @pre path != NULL\n * @post returns a valid handle or NULL\n"
+        " * @throws EINVAL on invalid path\n * @exception ENOMEM when out of memory\n"
+        " * @bug Fails on empty input.\n * @todo Support UTF-16.\n */\nint open_stream(const char *path);\n",
+        {
+            "open_stream": "Opens a stream.\nPrecondition: path != NULL\n"
+            "Postcondition: returns a valid handle or NULL\nThrows: EINVAL on invalid path\n"
+            "Throws: ENOMEM when out of memory\nBug: Fails on empty input.\nTodo: Support UTF-16."
+        },
+    ),
+    "midline_contract_tags": (
+        "/** Opens it. \\pre a > 0 @post b > 0 \\throws EIO @bug Slow. @todo Cache. */\nint f(int a);\n",
+        {"f": "Opens it.\nPrecondition: a > 0\nPostcondition: b > 0\nThrows: EIO\nBug: Slow.\nTodo: Cache."},
     ),
     "return_inside_a_sentence": (
         "/** Checks it. if @return == 0, it is not conformant. */\nint f(void);\n",
@@ -240,6 +254,27 @@ CASES = {
     "code_without_end": (
         "/** Adds.\n * @code\n * add(1);\n */\nint add(int a);\n",
         {"add": "Adds.\n```c\nadd(1);\n```"},
+    ),
+    "verbatim": (
+        "/** Example layout:\n * @verbatim\n * [header][payload]\n"
+        " *   @param length \\ref packet\n * @endcode\n * @endverbatim\n * @see parse\n */\n"
+        "int parse_packet(void);\n",
+        {
+            "parse_packet": "Example layout:\n```\n[header][payload]\n"
+            "  @param length \\ref packet\n@endcode\n```\nSee also: parse"
+        },
+    ),
+    "verbatim_on_a_line": (
+        "/** Layout \\verbatim @b bytes \\endverbatim after \\c data. */\nint f(void);\n",
+        {"f": "Layout\n```\n@b bytes\n```\nafter `data`."},
+    ),
+    "verbatim_without_end": (
+        "/** Layout:\n * @verbatim\n * @b raw\n */\nint f(void);\n",
+        {"f": "Layout:\n```\n@b raw\n```"},
+    ),
+    "verbatim_marker_in_code": (
+        "/** Example.\n * @code{.cpp}\n * @verbatim raw @endverbatim\n * @endcode\n */\nint f(void);\n",
+        {"f": "Example.\n```cpp\n@verbatim raw @endverbatim\n```"},
     ),
     "ref": (
         '/** Same as @ref draw, see \\ref drawing_guide "the guide" '

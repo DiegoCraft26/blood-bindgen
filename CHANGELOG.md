@@ -11,6 +11,7 @@
   (by @Sinan2114), `\b`/`\em`/`@e` become bold and italics (by @sarthakshetty94), `\n` becomes a real line break
   outside quotes and `@code` blocks (by @zhuzihao0912-ui), and `@p`/`@c`/`@a` wrap member accesses like `ctx->fd`
   (by @fredtedt).
+- `generate` translates Doxygen `@verbatim` blocks to plain Markdown fences without translating the tags inside them.
 - `generate` marks deprecated structs, fields, enumerators and constants, as it does with functions.
 - `--help` describes every option, and the error for a missing header mentions `--pkg-config`.
 - The tests cover 15 more libraries, such as HarfBuzz, libssh and mpv.

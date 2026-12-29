@@ -1082,6 +1082,11 @@ int f(void);
         ("LIMIT: u8 = 261", "unchecked"),
         ("LIMIT: i32 = 005", "correct"),
         ("LIMIT: i32 = 5\n    | 2", "unchecked"),
+        ("LIMIT: usize = 5", "correct"),
+        ("LIMIT: usize = 99", "incorrect"),
+        ("LIMIT: usize = -1", "unchecked"),
+        ("FIRST: isize = -1", "correct"),
+        ("FIRST: isize = 1", "incorrect"),
         ("LIMIT: Few = 5", "unchecked"),  # `type Few = u8 where self < 9`
         ("MASK: u32 = 4_294_967_295", "correct"),
         ("RATIO: f32 = 1.5", "correct"),
@@ -1203,9 +1208,14 @@ def test_enumerators_of_a_cpp_file(suffix, tmp_path):
     assert code == 1, out
     assert [e["constant"] for e in out["incorrect"]] == ["LIMIT", "LINKED"], out
     assert out["incorrect"][0]["differences"] == ["Blood has 6, C has 5"], out
-    assert [e["constant"] for e in out["correct"] if "constant" in e] == ["NEGATIVE", "HUGE", "SHADOWED"], out
+    assert [e["constant"] for e in out["correct"] if "constant" in e] == [
+        "NEGATIVE",
+        "EXPRESSION",
+        "HUGE",
+        "SHADOWED",
+    ], out
     unchecked = [e["constant"] for e in out["unchecked"]]
-    assert unchecked == ["EXPRESSION", "NAMESPACED", "MACRO", "NS_LINKED", "INCLUDED"], out
+    assert unchecked == ["NAMESPACED", "MACRO", "NS_LINKED", "INCLUDED"], out
     assert any(e.get("function") == "S.g" for e in out["correct"]), out
 
 
