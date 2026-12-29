@@ -782,9 +782,30 @@ def typed(tokens: list[str], kind: str) -> int | float | str | None:
     return value if kind in ("", "bool") or isinstance(value, str) else None
 
 
+def _substitute_consts(items: list[str], env: dict[str, tuple[str, int | float]]) -> tuple[list[str], bool]:
+    """Replace bare identifier tokens matching already-resolved numeric/bool constants."""
+    changed = False
+    out: list[str] = []
+    for tok in items:
+        entry = env.get(tok)
+        if entry is not None:
+            ckind, cval = entry
+            if ckind == "bool":
+                out.append("true" if cval else "false")
+            elif isinstance(cval, int) and cval < 0:
+                out.extend(["(", str(cval), ")"])
+            else:
+                out.append(str(cval))
+            changed = True
+        else:
+            out.append(tok)
+    return out, changed
+
+
 def constants(texts: list[str]) -> list[Constant]:
     """The `const NAME: TYPE = VALUE` that are not inside a function."""
-    found = []
+    found: list[Constant] = []
+    pending: list[tuple[int, list[str]]] = []
     for i, text in enumerate(texts):
         t, off, depth = Tokens(text, file=i), False, 0
         while t.peek():
@@ -796,14 +817,43 @@ def constants(texts: list[str]) -> list[Constant]:
                 continue
             elif token == "const":
                 with contextlib.suppress(Unreadable):  # of a type that no constant of C has, such as a tuple
-                    constant(t, text, found, off)
+                    constant(t, text, found, off, pending)
                 off = False
             elif not token.startswith("@"):
                 off = False
+    # Resolve references to other scalar constants in bounded fixed-point passes.
+    env: dict[str, tuple[str, int | float]] = {
+        c.name: (c.type, c.value)
+        for c in found
+        if isinstance(c.value, (int, float))
+    }
+    while pending:
+        still_pending: list[tuple[int, list[str]]] = []
+        progressed = False
+        for idx, items in pending:
+            c = found[idx]
+            sub_items, changed = _substitute_consts(items, env)
+            val = typed(sub_items, c.type) if changed else None
+            if val is not None:
+                c.value = val
+                if isinstance(val, (int, float)):
+                    env[c.name] = (c.type, val)
+                progressed = True
+            else:
+                still_pending.append((idx, items))
+        if not progressed:
+            break
+        pending = still_pending
     return found
 
 
-def constant(t: Tokens, text: str, found: list[Constant], off: bool):
+def constant(
+    t: Tokens,
+    text: str,
+    found: list[Constant],
+    off: bool,
+    pending: list[tuple[int, list[str]]] | None = None,
+):
     start = t.at
     try:
         at, name = t.place(), t.take().removeprefix("r#")
@@ -816,6 +866,9 @@ def constant(t: Tokens, text: str, found: list[Constant], off: bool):
             items = t.items[t.at : stop]
             if ";" in items:
                 items = items[: items.index(";")]
-            found.append(Constant(name, kind, typed(items, kind), at))
+            value = typed(items, kind)
+            found.append(Constant(name, kind, value, at))
+            if value is None and pending is not None:
+                pending.append((len(found) - 1, items))
     finally:
         t.at = start  # so that the brackets are counted
