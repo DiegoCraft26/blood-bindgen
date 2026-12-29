@@ -146,6 +146,10 @@ CASES = {
         "int f(int a, int b, int c);\n",
         {"f": "Decodes.\n`a`: the length\n`b`: the state\n`c`: the result"},
     ),
+    "param_list_and_variadic": (
+        "/** @param[out] x,y coordinates\n * @param ... extra arguments */\nint draw(int *x, int *y, ...);\n",
+        {"draw": "`x,y`: coordinates\n`...`: extra arguments"},
+    ),
     "param_after_a_bullet": (
         "/* * @param s parser context. */\nint f(int s);\n",
         {"f": "`s`: parser context."},
