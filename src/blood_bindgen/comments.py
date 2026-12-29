@@ -385,8 +385,11 @@ def translated(lines: list[str]) -> list[str]:
         parts.append(line[start:])
         split += [parts[0], *(indent + part for part in parts[1:])]
     for line in split:
-        # Doxygen grouping/wrapper markers that carry no user-facing documentation.
-        if re.match(r"\s*[@\\](?:ingroup|cond|endcond|parblock|endparblock)\b", line):
+        # Doxygen grouping/wrapper/metadata markers that carry no user-facing documentation.
+        if re.match(
+            r"\s*[@\\](?:ingroup|cond|endcond|parblock|endparblock|relates|memberof|overload|anchor|headerfile)\b",
+            line,
+        ):
             continue
         if RULE.fullmatch(line.strip()):
             line = ""
@@ -395,15 +398,26 @@ def translated(lines: list[str]) -> list[str]:
         # `@par Title` is a heading; a bare `@par` is a paragraph break.
         line = re.sub(r"^(\s*)[@\\]par\s+(.+?)\s*$", r"\1**\2**", line)
         line = re.sub(r"^\s*[@\\]par\s*$", "", line)
+        line = re.sub(
+            r"^(\s*)[@\\]((?:sub){0,2})section\s+\S+\s+(.+?)\s*$",
+            lambda m: f"{m[1]}{'#' * (2 + len(m[2]) // 3)} {m[3]}",
+            line,
+        )
         line = re.sub(r"^(\s*)[@\\]t?param(?:\s*\[[\w, ]+\])?\s+(\w+(?:,\w+)*|\.\.\.)\s+(?=\S)", r"\1`\2`: ", line)
         line = re.sub(r"^(\s*)[@\\]retval\s+(?:#|::)?([^\s:]+):?$", r"\1Returns `\2`", line)
         line = re.sub(r"^(\s*)[@\\]retval\s+(?:#|::)?([^\s:]+):?\s+", r"\1Returns `\2`: ", line)
         line = re.sub(rf"^(\s*)[@\\]({'|'.join(TITLED)})\b", lambda m: m[1] + TITLED[m[2]], line)
         line = re.sub(r'(?<!\w)[@\\][acp] ("[^"\n]*"|\'[^\'\n]*\'|\*?\w+(?:(?:\.|->)\w+)*)', r"`\1`", line)
         line = re.sub(r"(?<!\w)[@\\]b (\w+(?:-\w+)*)", r"**\1**", line)
-        line = re.sub(r"(?<!\w)[@\\](?:em|e) (\w+(?:-\w+)*)", r"*\1*", line)
         out.append(line)
-    text = LINK.sub(r"\1", "\n".join(out))
+    # Match code spans first so their contents stay literal, including across lines.
+    text = re.sub(
+        r"(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)|(?<!\w)[@\\](?:em|e|i) (\w+(?:-\w+)*)",
+        lambda m: m[0] if m[1] else f"*{m[2]}*",
+        "\n".join(out),
+        flags=re.S,
+    )
+    text = LINK.sub(r"\1", text)
     text = DOXY_LINK.sub(lambda m: m[2].strip() or f"`{m[1].lstrip(':#')}`", text)
     return REF.sub(lambda m: m[2] or f"`{m[1].lstrip(':#')}`", text).split("\n") if out else []
 
