@@ -788,7 +788,7 @@ def _eval_bool_expr(text: str) -> int | None:
 
 
 def _eval_float_expr(text: str) -> float | None:
-    """Safely evaluate floating-point arithmetic const expressions (`+`, `-`, `*`, `/`, parens)."""
+    """Safely evaluate floating-point arithmetic const expressions (`+`, `-`, `*`, `/`, `%`, parens)."""
     pos, n = 0, len(text)
     toks: list[tuple[str, float | None]] = []
     saw_float = False
@@ -797,7 +797,7 @@ def _eval_float_expr(text: str) -> float | None:
         if ch.isspace():
             pos += 1
             continue
-        if ch in "+-*/()":
+        if ch in "+-*/%()":
             toks.append((ch, None))
             pos += 1
             continue
@@ -835,14 +835,14 @@ def _eval_float_expr(text: str) -> float | None:
     def parse_mul() -> float:
         nonlocal idx
         val = parse_unary()
-        while peek() in ("*", "/"):
+        while peek() in ("*", "/", "%"):
             op = toks[idx][0]
             idx += 1
             rhs = parse_unary()
-            if op == "/":
+            if op in ("/", "%"):
                 if rhs == 0.0:
                     raise ValueError
-                val = val / rhs
+                val = val / rhs if op == "/" else math.fmod(val, rhs)
             else:
                 val = val * rhs
         return val
