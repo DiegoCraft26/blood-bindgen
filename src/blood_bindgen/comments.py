@@ -65,6 +65,17 @@ TITLED = {
     "sa": "See also:",
 }
 FENCE = re.compile(r"(?<!\w)[@\\](?:(code)(?:\{\.?([\w+-]*)[^}\n]*\})?|(verbatim|endcode|endverbatim))(?!\w)")
+# Notes for the authors of the library: from `@internal` to `@endinternal`, or to the end of the comment.
+# The command may follow a line break (`\\n`), but `@@internal` and `me@internal.org` are text.
+MARK = r"(?:(?<![\w@\\])|(?<=[@\\]n))[@\\]"
+END_INTERNAL = re.compile(rf"{MARK}(?P<end>end)internal\b[ \t]*")
+# Markdown code is matched so that a command in it does not start a note.
+INTERNAL = re.compile(
+    r"^[ \t]*(?P<fence>`{3,}(?=[^`\n]*$)|~{3,}).*?(?:^[ \t]*(?P=fence)|\Z)"
+    r"|(?<!`)(?P<ticks>`+)(?!`)(?:(?!\n[ \t]*\n).)*?(?<!`)(?P=ticks)(?!`)"
+    rf"|(?P<mark>{MARK}(?P<end>end)?internal\b[ \t]*)",
+    re.S | re.M,
+)
 # `@ref name "text"`, `[text](@ref name)`, and `@link target [label] @endlink`. A text may go on in the next line.
 REF = r"""[@\\]ref\s+((?:::|\#)?\w+(?:(?:::|\#|\.|->)\w+)*(?:\(\))?)(?:[ \t]+"([^"\n]+(?:\n[^"\n]+)?)")?"""
 LINK = re.compile(rf"\[([^\[\]]+)\]\({REF}\)")
@@ -259,7 +270,12 @@ def clean(lines: list[str]) -> str:
     if all(x.startswith(" ") for x in lines if x.strip()):
         lines = [x[1:] for x in lines]
     out: list[str] = []
+    hidden = False
     for code, some in blocks(lines):
+        if not code:
+            some, hidden = public(some, hidden)
+        elif hidden:
+            continue
         for line in some if code else translated(some):
             if code or line or (out and out[-1]):
                 out.append(line)
@@ -298,6 +314,28 @@ def blocks(lines: list[str]):
         elif rest := line[start:].strip():
             part.append(printable(rest))
     yield bool(code), [*part, "```"] if code else part
+
+
+def public(lines: list[str], hidden: bool = False) -> tuple[list[str], bool]:
+    """The lines outside `@internal` notes, and whether a note is still open after them."""
+    joined, marks, at, inside = "\n".join(lines), [], 0, hidden
+    while m := (END_INTERNAL if inside else INTERNAL).search(joined, at):
+        at = m.end()
+        if inside or m["mark"]:
+            inside = not m["end"]
+            marks.append((m.start(), m.end(), inside))
+    out, offset = [], 0
+    for line in lines:
+        kept, start, marked = "", 0, hidden
+        while marks and marks[0][0] <= offset + len(line):
+            begin, end, opens = marks.pop(0)
+            kept += "" if hidden else line[start : begin - offset]
+            hidden, start, marked = opens, end - offset, True
+        kept += "" if hidden else line[start:]
+        if kept.strip() or not marked:
+            out.append(kept.rstrip() if marked else kept)
+        offset += len(line) + 1
+    return out, hidden
 
 
 def line_breaks(lines: list[str]) -> list[str]:
@@ -357,7 +395,7 @@ def line_breaks(lines: list[str]) -> list[str]:
 
 def translated(lines: list[str]) -> list[str]:
     """Lines of text, with the Doxygen commands that we know in Markdown."""
-    lines = line_breaks(lines)
+    lines = line_breaks(public(lines)[0])
     out: list[str] = []
     # A Doxygen command after some text starts a line of its own, so the
     # translations below see it as they see one at the start of a line.

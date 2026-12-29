@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `generate` leaves out Doxygen `@internal` ... `@endinternal` notes (by @chiragdhunna).
 - `check` resolves `const` declarations that reference earlier scalar constants in declaration order (by
   @nikhiljangid120).
 - `generate` drops Doxygen `@copydoc`, `@cite`, and `@example` metadata lines (by @shubhansh13).
