@@ -531,3 +531,22 @@ def test_doxygen_include_snippet_and_test_metadata_dropped_but_kept_in_code():
         )
         == "Summary.\n```c\n@include inside.c\n@snippet sample.c block\n@test raw_example\n```\nMore docs."
     )
+
+
+@pytest.mark.parametrize("prefix", ["@", "\\"])
+def test_doxygen_images_and_dot_blocks(prefix):
+    diagram = [f"{prefix}image html fig.png", f'{prefix}dot "Graph"', "digraph { A -> B }", f"{prefix}enddot"]
+    assert comments.translated(["Before.", *diagram, "After."]) == ["Before.", "After."]
+    assert comments.clean([*diagram, "@code", *diagram, "@endcode"]) == "\n".join(["```c", *diagram, "```"])
+
+
+def test_doxygen_diagrams_leave_surrounding_docs_alone():
+    lines = ["@dot", "digraph {}", "@enddot", "@note Read this.", r"  \dot digraph {} \enddot", "@dotfile graph.dot"]
+    assert comments.translated(lines) == ["Note: Read this.", "@dotfile graph.dot"]
+    assert comments.translated(["@dot", "Still public."]) == ["@dot", "Still public."]
+
+
+@pytest.mark.parametrize("fence", ["```", "~~~"])
+def test_diagrams_inside_markdown_examples(fence):
+    example = [fence + "text", "@image html inside.png", "@dot", "digraph {}", "@enddot", fence]
+    assert comments.without_diagrams([*example, "@image html outside.png"]) == example
