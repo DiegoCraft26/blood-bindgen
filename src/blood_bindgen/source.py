@@ -762,7 +762,7 @@ def _eval_float_expr(text: str) -> float | None:
         if m := NUMBER.match(text, pos):
             digits = m[2].replace("_", "")
             is_hex_float = digits.lower().startswith("0x") and "p" in digits.lower()
-            is_dec_float = not digits[:2].lower() in ("0x", "0o", "0b") and bool(m[4] or m[5])
+            is_dec_float = digits[:2].lower() not in ("0x", "0o", "0b") and bool(m[4] or m[5])
             if not (is_hex_float or is_dec_float):
                 return None
             saw_float = True
