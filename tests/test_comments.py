@@ -368,6 +368,17 @@ CASES = {
         "/** @code\n * @relates Foo\n * @endcode\n */\nint g(void);\n",
         {"f": "Summary.\nDetails.", "g": "```c\n@relates Foo\n```"},
     ),
+    "doxygen_copydoc_cite_example_markers_dropped": (
+        "/** Summary.\n * @copydoc foo\n * \\copydoc bar()\n * @cite knuth1997\n"
+        " * \\cite ref\n * @example ex.c\n * \\example demo/main.c\n * Docs.\n */\nint f(void);\n"
+        "/** @code\n * @copydoc foo\n * @endcode\n */\nint g(void);\n"
+        "/** See @cite knuth1997 for the proof. */\nint h(void);\n",
+        {
+            "f": "Summary.\nDocs.",
+            "g": "```c\n@copydoc foo\n```",
+            "h": "See @cite knuth1997 for the proof.",
+        },
+    ),
 }
 
 
