@@ -1732,7 +1732,7 @@ def test_blood_enum_compared_in_signature_and_with_struct_flag(tmp_path):
     # Uncomparable enums (payload variant and non-literal discriminant) stay unchecked
     uncomparable = (
         "@repr(i32)\npub enum Payload { One(i32), Two }\n"
-        "@repr(i32)\npub enum Expr { Red = 1 + 1, Green = 2 }\n"
+        "@repr(i32)\npub enum Expr { Red = OTHER, Green = 2 }\n"
         "extern service L {\n    fn paint(c: Payload) -> i32\n    fn apply(f: Expr) -> i32\n}\n"
     )
     code, out = check(tmp_path, uncomparable, tmp_path / "x.h")
