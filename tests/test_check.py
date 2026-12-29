@@ -1082,6 +1082,11 @@ int f(void);
         ("LIMIT: u8 = 261", "unchecked"),
         ("LIMIT: i32 = 005", "correct"),
         ("LIMIT: i32 = 5\n    | 2", "unchecked"),
+        ("LIMIT: usize = 5", "correct"),
+        ("LIMIT: usize = 99", "incorrect"),
+        ("LIMIT: usize = -1", "unchecked"),
+        ("FIRST: isize = -1", "correct"),
+        ("FIRST: isize = 1", "incorrect"),
         ("LIMIT: Few = 5", "unchecked"),  # `type Few = u8 where self < 9`
         ("MASK: u32 = 4_294_967_295", "correct"),
         ("RATIO: f32 = 1.5", "correct"),
