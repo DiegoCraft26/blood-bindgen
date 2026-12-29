@@ -53,7 +53,7 @@ TITLED = {
     "see": "See also:",
     "sa": "See also:",
 }
-FENCE = re.compile(r"(?<!\w)[@\\](?:code(?:\{\.?([\w+-]*)[^}\n]*\})?|(endcode))(?!\w)")
+FENCE = re.compile(r"(?<!\w)[@\\](?:(code)(?:\{\.?([\w+-]*)[^}\n]*\})?|(verbatim|endcode|endverbatim))(?!\w)")
 # `@ref name "text"`, and Markdown's `[text](@ref name)`. A text may go on in the next line.
 REF = r"""[@\\]ref\s+((?:::|\#)?\w+(?:(?:::|\#|\.|->)\w+)*(?:\(\))?)(?:[ \t]+"([^"\n]+(?:\n[^"\n]+)?)")?"""
 LINK = re.compile(rf"\[([^\[\]]+)\]\({REF}\)")
@@ -260,32 +260,36 @@ def printable(line: str) -> str:
 
 
 def blocks(lines: list[str]):
-    """(is code, lines) of each part of a comment. `@code` and `@endcode` become the fences of a Markdown block."""
-    code, part = False, []
+    """(is code, lines) of each comment part. Doxygen code and verbatim blocks become Markdown fences."""
+    code, part = None, []
     for line in lines:
         start = 0
         for m in FENCE.finditer(line):
-            if code != bool(m[2]):  # `@code` inside of one is part of the example
-                continue
+            tag = m[1] or m[3]
+            if (code and tag != f"end{code}") or (not code and tag.startswith("end")):
+                continue  # only the matching end command closes an example
             before = line[start : m.start()]
             if before.strip():
                 part.append(printable(before.strip() if start else before))
             if code:
                 yield True, [*part, "```"]
+                code, part = None, []
             else:
                 yield False, part
-            code, part, start = not code, [] if code else [f"```{m[1] or 'c'}"], m.end()
+                language = (m[2] or "c") if tag == "code" else ""
+                code, part = tag, [f"```{language}"]
+            start = m.end()
         if not start:
             part.append(printable(line))
         elif rest := line[start:].strip():
             part.append(printable(rest))
-    yield code, [*part, "```"] if code else part
+    yield bool(code), [*part, "```"] if code else part
 
 
 def line_breaks(lines: list[str]) -> list[str]:
     """Doxygen `\\n` as a line break, except in quotes: `"\\n"` and `'\\n'` are C literals, not commands.
 
-    `@code` blocks never reach here: `blocks` keeps them apart.
+    Fenced blocks never reach here: `blocks` keeps them apart.
     """
     out, quote, joined, offset = [], None, "\n".join(lines), 0
     for line in lines:

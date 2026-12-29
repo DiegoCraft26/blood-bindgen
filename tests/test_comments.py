@@ -117,8 +117,8 @@ CASES = {
         {"is_valid": "Returns **true** if *valid*, *ready*, or **false**."},
     ),
     "doxygen_p_c_a_non_word": (
-        '/** Pass @p *size bytes, open with \\c "rb" or @c \'x\'. */\nint open_stream(int *size);\n',
-        {"open_stream": 'Pass `*size` bytes, open with `"rb"` or `\'x\'`.'},
+        "/** Pass @p *size bytes, open with \\c \"rb\" or @c 'x'. */\nint open_stream(int *size);\n",
+        {"open_stream": "Pass `*size` bytes, open with `\"rb\"` or `'x'`."},
     ),
     "doxygen_member_access": (
         "/** Access @p ctx->fd or @p cfg.flags. See \\c a->b.c, then @c x. */\nint read_fd(void *ctx);\n",
@@ -240,6 +240,27 @@ CASES = {
     "code_without_end": (
         "/** Adds.\n * @code\n * add(1);\n */\nint add(int a);\n",
         {"add": "Adds.\n```c\nadd(1);\n```"},
+    ),
+    "verbatim": (
+        "/** Example layout:\n * @verbatim\n * [header][payload]\n"
+        " *   @param length \\ref packet\n * @endcode\n * @endverbatim\n * @see parse\n */\n"
+        "int parse_packet(void);\n",
+        {
+            "parse_packet": "Example layout:\n```\n[header][payload]\n"
+            "  @param length \\ref packet\n@endcode\n```\nSee also: parse"
+        },
+    ),
+    "verbatim_on_a_line": (
+        "/** Layout \\verbatim @b bytes \\endverbatim after \\c data. */\nint f(void);\n",
+        {"f": "Layout\n```\n@b bytes\n```\nafter `data`."},
+    ),
+    "verbatim_without_end": (
+        "/** Layout:\n * @verbatim\n * @b raw\n */\nint f(void);\n",
+        {"f": "Layout:\n```\n@b raw\n```"},
+    ),
+    "verbatim_marker_in_code": (
+        "/** Example.\n * @code{.cpp}\n * @verbatim raw @endverbatim\n * @endcode\n */\nint f(void);\n",
+        {"f": "Example.\n```cpp\n@verbatim raw @endverbatim\n```"},
     ),
     "ref": (
         '/** Same as @ref draw, see \\ref drawing_guide "the guide" '
