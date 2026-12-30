@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `check` evaluates `.cbrt()` and `.hypot()` on floating-point constants (by @j-w-i).
 - The GitHub Action stdout log now labels unchecked entries matched by `--allow-unchecked` as `not checked (allowed)`
   (by @j-w-i).
 - `check` evaluates typed integer `.saturating_mul()` and `.wrapping_neg()` calls in constant expressions (by @j-w-i).

@@ -3102,3 +3102,44 @@ def test_check_unsigned_popcount(tmp_path):
         ["P_BAD"],
         ["P_SIGNED", "P_UNTYPED", "P_EXTRA_ARG", "P_WRONG_TY"],
     ), out
+
+
+@pytest.mark.parametrize(
+    "kind, expr, expected",
+    [
+        ("f64", "27.0f64.cbrt()", 3.0),
+        ("f64", "(-8.0f64).cbrt()", -2.0),
+        ("f32", "(-27.0f32).cbrt()", -3.0),
+        ("f64", "0.0f64.cbrt()", 0.0),
+        ("f64", "3.0f64.hypot(4.0f64)", 5.0),
+        ("f32", "3.0f32.hypot(4.0f32)", 5.0),
+        ("f64", "(-8.0f64).cbrt().abs().hypot(0.0f64)", 2.0),
+        ("f64", "(3.0f64.hypot(4.0f64) + 3.0f64).cbrt()", 2.0),
+        ("f64", "27.0f64.cbrt(1.0f64)", None),
+        ("f64", "3.0f64.hypot()", None),
+        ("f64", "3.0f64.hypot(4.0f64, 5.0f64)", None),
+        ("f64", "3.0f64.hypot(4.0f32)", None),
+        ("f32", "3.4e38f32.hypot(3.4e38f32)", None),
+        ("f64", "1.5e308f64.hypot(1.5e308f64)", None),
+    ],
+)
+def test_float_cbrt_and_hypot_values(kind, expr, expected):
+    (constant,) = source.constants([f"const A: {kind} = {expr};\n"])
+    assert constant.value == expected
+
+
+def test_check_float_cbrt_and_hypot(tmp_path):
+    (tmp_path / "m.h").write_text("#define CBRT_27 3.0\n#define HYP 5.0\n#define BAD 4.0\n#define OVER 1.0\n")
+    bindings = (
+        "const CBRT_27: f64 = 27.0f64.cbrt();\n"
+        "const HYP: f64 = 3.0f64.hypot(4.0f64);\n"
+        "const BAD: f64 = 3.0f64.hypot(4.0f64);\n"
+        "const OVER: f32 = 3.4e38f32.hypot(3.4e38f32);\n"
+    )
+    code, out = check(tmp_path, bindings, tmp_path / "m.h")
+    assert (
+        code,
+        [e["constant"] for e in out["correct"]],
+        [e["constant"] for e in out["incorrect"]],
+        [e["constant"] for e in out["unchecked"]],
+    ) == (1, ["CBRT_27", "HYP"], ["BAD"], ["OVER"]), out

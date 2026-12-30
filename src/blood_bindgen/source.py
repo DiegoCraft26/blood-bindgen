@@ -959,7 +959,7 @@ def _eval_float_expr_typed(text: str) -> tuple[float, str | None] | None:
             pos += 1
             continue
         if ch == ".":
-            m = re.match(r"\.(abs|floor|ceil|round|trunc|sqrt|min|max)\s*\(", text[pos:])
+            m = re.match(r"\.(abs|floor|ceil|round|trunc|sqrt|cbrt|min|max|hypot)\s*\(", text[pos:])
             if m is None:
                 return None
             toks.append(("METHOD", m[1]))
@@ -1057,18 +1057,29 @@ def _eval_float_expr_typed(text: str) -> tuple[float, str | None] | None:
         whole = math.trunc(mag)
         return math.copysign(float(whole + (1 if mag - whole >= 0.5 else 0)), val)
 
+    def cbrt_exact(val: float) -> float:
+        res = math.cbrt(val)
+        if math.isfinite(res):
+            rounded = float(round(res))
+            if rounded * rounded * rounded == val and math.isclose(res, rounded, rel_tol=1e-15, abs_tol=0.0):
+                return math.copysign(abs(rounded), val)
+        return res
+
     def parse_methods(val: float) -> float:
         # Postfix binds tighter than unary minus: -1.5f64.abs() is -(1.5f64.abs()).
         nonlocal idx
         while peek() == "METHOD":
             name = toks[idx][1]
             idx += 1
-            if name in ("min", "max"):
+            if name in ("min", "max", "hypot"):
                 rhs = parse_add()
                 if peek() != ")":
                     raise ValueError
                 idx += 1
-                val = narrow(min(val, rhs) if name == "min" else max(val, rhs))
+                if name == "hypot":
+                    val = narrow(math.hypot(val, rhs))
+                else:
+                    val = narrow(min(val, rhs) if name == "min" else max(val, rhs))
             else:
                 if peek() != ")":
                     raise ValueError
@@ -1084,6 +1095,7 @@ def _eval_float_expr_typed(text: str) -> tuple[float, str | None] | None:
                         "ceil": math.ceil,
                         "round": round_half_away,
                         "trunc": math.trunc,
+                        "cbrt": cbrt_exact,
                     }[name]  # type: ignore[index]
                     val = narrow(float(fn(val)))
         return val
