@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `check` evaluates `.leading_zeros()` and `.trailing_zeros()` on typed integer constant expressions (by @j-w-i).
 - `generate` drops Doxygen `@include`, `@snippet`, and `@test` metadata lines (by @drex11137-bot).
 - `check` evaluates `==` and `!=` between boolean constants. An unsupported operand of `&&` or `||` now leaves the
   expression unchecked even when the other operand determines the result (by @mmelika).
