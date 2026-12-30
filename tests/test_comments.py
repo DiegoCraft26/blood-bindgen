@@ -550,3 +550,22 @@ def test_doxygen_diagrams_leave_surrounding_docs_alone():
 def test_diagrams_inside_markdown_examples(fence):
     example = [fence + "text", "@image html inside.png", "@dot", "digraph {}", "@enddot", fence]
     assert comments.without_diagrams([*example, "@image html outside.png"]) == example
+
+
+@pytest.mark.parametrize("prefix", ["@", "\\"])
+def test_license_and_name_metadata(prefix):
+    tags = [f"{prefix}license MIT", f"{prefix}name Helpers"]
+    assert comments.translated([*tags, "Summary.", "@namespace api"]) == ["Summary.", "@namespace api"]
+    assert comments.clean(["@code", *tags, "@endcode"]) == "\n".join(["```c", *tags, "```"])
+
+
+@pytest.mark.parametrize("fence", ["```", "~~~"])
+def test_license_and_name_inside_markdown_examples(fence):
+    example = [fence + "text", "@license MIT", r"\name Helpers", fence]
+    assert comments.translated([*example, "@name Outside"]) == example
+
+
+@pytest.mark.parametrize("fence", ["```", "~~~"])
+def test_license_and_name_literal_markdown_lines(fence):
+    example = [fence, "@name Example @param x literal", r"\license MIT @ref xyz", fence]
+    assert comments.translated(["@license Outside", *example, "@name Outside"]) == example
