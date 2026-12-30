@@ -740,3 +740,88 @@ def test_format_check_text_marks_allowed_unchecked():
     assert lines[0] == "b.blood:3: allowed_fn: unchecked, allowed (missing)"
     assert lines[1] == "b.blood:7: blocked_fn: unchecked (other)"
     assert lines[2] == "1 correct, 0 incorrect, 2 unchecked"
+
+
+def test_format_check_text_quiet():
+    from blood_bindgen.cli import format_check_text
+
+    report = {
+        "ok": False,
+        "correct": [{"function": "ok"}],
+        "incorrect": [{"file": "b.blood", "line": 2, "function": "bad_fn", "differences": ["return differs"]}],
+        "unchecked": [
+            {"file": "b.blood", "line": 3, "function": "allowed_fn", "why": "missing", "allowed": True},
+            {"file": "b.blood", "line": 7, "function": "blocked_fn", "why": "other"},
+        ],
+    }
+    assert format_check_text(report, quiet=True) == ["b.blood:2: bad_fn: return differs"]
+    assert format_check_text(report, quiet=True, fail_on_unchecked=True) == [
+        "b.blood:2: bad_fn: return differs",
+        "b.blood:7: blocked_fn: unchecked (other)",
+    ]
+    clean = {"ok": True, "correct": [{"function": "ok"}], "incorrect": [], "unchecked": []}
+    assert format_check_text(clean, quiet=True) == []
+
+
+def test_check_quiet_cli(tmp_path):
+    (tmp_path / "lib.h").write_text("int ok(int x);\nint bad(int x);\n")
+    (tmp_path / "b.blood").write_text(
+        "extern service L {\n"
+        "    fn ok(x: i32) -> i32\n"
+        "    fn bad(x: i64) -> i32\n"
+        "    fn missing_one()\n"
+        "    fn missing_two()\n"
+        "}\n"
+    )
+    run = lambda *extra: subprocess.run(  # noqa: E731
+        [sys.executable, "-m", "blood_bindgen", "check", "lib.h", "b.blood", *extra],
+        capture_output=True,
+        text=True,
+        cwd=tmp_path,
+    )
+
+    # Only correct entries under --format text --quiet: empty stdout and exit 0.
+    r = run("--only", "L.ok", "--format", "text", "--quiet")
+    assert r.returncode == 0 and r.stdout == "" and r.stderr == "", (r.stdout, r.stderr)
+
+    # Unchecked entries without --fail-on-unchecked: omitted under --quiet, exit 0.
+    r = run("--exclude", "L.bad", "--format", "text", "-q")
+    assert r.returncode == 0 and r.stdout == "" and r.stderr == "", (r.stdout, r.stderr)
+
+    # Unchecked entries with --fail-on-unchecked: only non-allowed unchecked lines are printed.
+    r = run(
+        "--exclude",
+        "L.bad",
+        "--fail-on-unchecked",
+        "--allow-unchecked",
+        "L.missing_one",
+        "--format",
+        "text",
+        "--quiet",
+    )
+    assert r.returncode == 1 and r.stderr == "", (r.stdout, r.stderr)
+    lines = r.stdout.splitlines()
+    assert len(lines) == 1 and "L.missing_two" in lines[0] and "unchecked" in lines[0], lines
+
+    # When all unchecked entries are allowed under --fail-on-unchecked --quiet: empty stdout, exit 0.
+    r = run(
+        "--exclude",
+        "L.bad",
+        "--fail-on-unchecked",
+        "--allow-unchecked",
+        "L.missing_*",
+        "--format",
+        "text",
+        "--quiet",
+    )
+    assert r.returncode == 0 and r.stdout == "" and r.stderr == "", (r.stdout, r.stderr)
+
+    # Incorrect entries: printed without unchecked lines or summary line.
+    r = run("--format", "text", "--quiet")
+    assert r.returncode == 1 and r.stderr == "", (r.stdout, r.stderr)
+    lines = r.stdout.splitlines()
+    assert len(lines) == 1 and "L.bad" in lines[0], lines
+
+    # JSON output remains intact with --quiet.
+    code, out, r_json = cli("check", "lib.h", "b.blood", "--only", "L.ok", "--format", "json", "-q", cwd=tmp_path)
+    assert code == 0 and out["ok"] and len(out["correct"]) == 1 and r_json.stderr == "", out

@@ -82,6 +82,7 @@ def arguments(argv):
         help="skip matching names, overriding --only (repeatable)",
     )
     c.add_argument("--format", choices=("json", "text"), default="json", help="output format (default: json)")
+    c.add_argument("-q", "--quiet", action="store_true", help="omit non-error output in text mode")
     c.add_argument("--std", help="language standard of HEADER, such as c++20 or c23")
     return parser.parse_args(argv)
 
@@ -260,25 +261,33 @@ def say(stream, *lines: str) -> bool:
     return True
 
 
-def format_check_text(report: dict) -> list[str]:
+def format_check_text(report: dict, *, quiet: bool = False, fail_on_unchecked: bool = False) -> list[str]:
+    unchecked = (
+        [e for e in report["unchecked"] if fail_on_unchecked and not e.get("allowed")] if quiet else report["unchecked"]
+    )
     lines = [
         *(f"{e['file']}:{e['line']}: {entry_name(e)}: {'; '.join(e['differences'])}" for e in report["incorrect"]),
         *(
             f"{e['file']}:{e['line']}: {entry_name(e)}: "
             f"{'unchecked, allowed' if e.get('allowed') else 'unchecked'} ({e['why']})"
-            for e in report["unchecked"]
+            for e in unchecked
         ),
-        ", ".join(f"{len(report[k])} {k}" for k in ("correct", "incorrect", "unchecked")),
     ]
+    if not quiet:
+        lines.append(", ".join(f"{len(report[k])} {k}" for k in ("correct", "incorrect", "unchecked")))
     return lines
 
 
 def main(argv=None):
     code = 0
     fmt = "json"
+    quiet = False
+    fail_on_unchecked = False
     try:
         a = arguments(argv)
         fmt = getattr(a, "format", "json")
+        quiet = getattr(a, "quiet", False)
+        fail_on_unchecked = getattr(a, "fail_on_unchecked", False)
         result = {"generate": generate, "verify": verify, "check": check}[a.command](a)
         code = 1 if a.command == "check" and not result["ok"] else 0
     except Failure as e:
@@ -299,7 +308,11 @@ def main(argv=None):
         )
     if "error" in result:
         say(sys.stderr, f"blood-bindgen: {result['error']}. {result['fix']}", *result["details"])
-    out_lines = format_check_text(result) if fmt == "text" and "error" not in result else [json.dumps(result)]
-    if not say(sys.stdout, *out_lines):
+    out_lines = (
+        format_check_text(result, quiet=quiet, fail_on_unchecked=fail_on_unchecked)
+        if fmt == "text" and "error" not in result
+        else [json.dumps(result)]
+    )
+    if out_lines and not say(sys.stdout, *out_lines):
         code = code or 2
     sys.exit(code)
