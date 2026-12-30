@@ -3,8 +3,12 @@
 ## Unreleased
 
 - `check` evaluates typed floating-point comparison constant expressions like `1.0f64 < 2.0f64` and `1.0f32 == 1.0f32`
-  (leaving untyped or mismatched-suffix comparisons unchecked).
+  (leaving untyped or mismatched-suffix comparisons unchecked) (by @j-w-i).
+- `check` evaluates typed integer `.wrapping_add()`, `.wrapping_sub()`, `.wrapping_mul()`, `.saturating_add()`,
+  `.saturating_sub()`, and `.abs()` calls in constant expressions (by @j-w-i).
+- `check` evaluates `%` in floating-point constants, keeping the sign of the dividend (by @mmelika).
 - `generate` drops Doxygen `@include`, `@snippet`, and `@test` metadata lines (by @drex11137-bot).
+- `generate` leaves Doxygen `@image` lines and `@dot` diagrams out of docs, except in code examples (by @mmelika).
 - `check` evaluates `==` and `!=` between boolean constants. An unsupported operand of `&&` or `||` now leaves the
   expression unchecked even when the other operand determines the result (by @mmelika).
 - `check` allows underscores in decimal float exponents like `1e+1_0` (by @wakashegepromax).
