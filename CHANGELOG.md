@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `check` adds `--format markdown` to render Markdown summary, incorrect, and unchecked tables for PR comments and CI
+  reports (by @j-w-i).
 - `check` evaluates multi-line `const` expressions, C `static const` scalar constants, byte-string array constants
   (`b"..."`), and `.to_<int>()` / `.to_<float>()` constant conversions.
 - `check` evaluates top-level constant `if <cond> { <then> } else { <else> }` expressions (including `else if` chains

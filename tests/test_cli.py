@@ -740,3 +740,116 @@ def test_format_check_text_marks_allowed_unchecked():
     assert lines[0] == "b.blood:3: allowed_fn: unchecked, allowed (missing)"
     assert lines[1] == "b.blood:7: blocked_fn: unchecked (other)"
     assert lines[2] == "1 correct, 0 incorrect, 2 unchecked"
+
+
+def test_format_check_markdown():
+    from blood_bindgen.cli import format_check_markdown
+
+    clean = {"ok": True, "correct": [{"function": "ok"}], "incorrect": [], "unchecked": []}
+    assert format_check_markdown(clean) == [
+        "### blood-bindgen check",
+        "",
+        "| Status | Count |",
+        "| --- | ---: |",
+        "| correct | 1 |",
+        "| incorrect | 0 |",
+        "| unchecked | 0 |",
+    ]
+
+    report = {
+        "ok": False,
+        "correct": [{"function": "good_fn"}],
+        "incorrect": [
+            {
+                "file": "a|b.blood",
+                "line": 12,
+                "function": "bad_fn",
+                "differences": ["arg 1: i32 | u32", "return\ntype differs"],
+            }
+        ],
+        "unchecked": [
+            {"file": "b.blood", "line": 3, "function": "allowed_fn", "why": "a | b\nc", "allowed": True},
+            {"file": "b.blood", "line": 7, "constant": "MY_CONST", "why": "macro\r\nnot scalar"},
+        ],
+    }
+    assert format_check_markdown(report) == [
+        "### blood-bindgen check",
+        "",
+        "| Status | Count |",
+        "| --- | ---: |",
+        "| correct | 1 |",
+        "| incorrect | 1 |",
+        "| unchecked | 2 |",
+        "",
+        "| Declaration | Location | Differences |",
+        "| --- | --- | --- |",
+        r"| `bad_fn` | `a\|b.blood:12` | arg 1: i32 \| u32; return type differs |",
+        "",
+        "| Declaration | Location | Reason |",
+        "| --- | --- | --- |",
+        r"| `allowed_fn` | `b.blood:3` | a \| b c (allowed) |",
+        "| `MY_CONST` | `b.blood:7` | macro not scalar |",
+    ]
+
+
+def test_check_format_markdown_cli(tmp_path):
+    (tmp_path / "lib.h").write_text("int ok(int x);\nint bad(int x);\n")
+    (tmp_path / "b.blood").write_text(
+        "extern service L {\n"
+        "    fn ok(x: i32) -> i32\n"
+        "    fn bad(x: i64) -> i32\n"
+        "    fn missing_one()\n"
+        "    fn missing_two()\n"
+        "}\n"
+    )
+    r = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "blood_bindgen",
+            "check",
+            "lib.h",
+            "b.blood",
+            "--format",
+            "markdown",
+            "--allow-unchecked",
+            "L.missing_one",
+            "--allow-unchecked",
+            "L.stale_*",
+        ],
+        capture_output=True,
+        text=True,
+        cwd=tmp_path,
+    )
+    assert r.returncode == 1, (r.stdout, r.stderr)
+    assert r.stderr == "blood-bindgen: --allow-unchecked 'L.stale_*' matches nothing\n"
+    assert "### blood-bindgen check" in r.stdout
+    assert "| correct | 1 |" in r.stdout
+    assert "| incorrect | 1 |" in r.stdout
+    assert "| unchecked | 2 |" in r.stdout
+    assert "| `L.bad` |" in r.stdout
+    assert "| `L.missing_one` |" in r.stdout and "(allowed) |" in r.stdout
+    assert "| `L.missing_two` |" in r.stdout
+
+    # Passing check exits 0 and omits problem tables when only correct entries exist.
+    r_ok = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "blood_bindgen",
+            "check",
+            "lib.h",
+            "b.blood",
+            "--only",
+            "L.ok",
+            "--format",
+            "markdown",
+        ],
+        capture_output=True,
+        text=True,
+        cwd=tmp_path,
+    )
+    assert r_ok.returncode == 0, (r_ok.stdout, r_ok.stderr)
+    assert "| correct | 1 |" in r_ok.stdout
+    assert "| Declaration | Location | Differences |" not in r_ok.stdout
+    assert "| Declaration | Location | Reason |" not in r_ok.stdout
