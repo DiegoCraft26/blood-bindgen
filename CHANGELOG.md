@@ -3,6 +3,8 @@
 ## Unreleased
 
 - `check` evaluates `.to_bits()` on typed `f32`/`f64` constants (by @j-w-i).
+- `check` now leaves hexadecimal `from_bits` constants with mismatched suffixes or misplaced underscores unchecked,
+  and accepts uppercase hex digits and prefixes (by @mmelika).
 - The GitHub Action stdout log now labels unchecked entries matched by `--allow-unchecked` as `not checked (allowed)`
   (by @j-w-i).
 - `check` evaluates typed integer `.saturating_mul()` and `.wrapping_neg()` calls in constant expressions (by @j-w-i).
