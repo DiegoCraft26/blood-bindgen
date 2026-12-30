@@ -2273,6 +2273,24 @@ def test_float_arithmetic_constants(tmp_path):
     ), out
 
 
+@pytest.mark.parametrize(
+    "kind, expr, expected",
+    [
+        ("f64", "5.0 % 2.0", 1.0),
+        ("f32", "5.5f32 % 2.0f32", 1.5),
+        ("f64", "-5.5 % 2.0", -1.5),
+        ("f64", "5.5 % -2.0", 1.5),
+        ("f64", "(10.0 + 1.0) % 4.0", 3.0),
+        ("f64", "10.0 - 5.0 % 2.0", 9.0),
+        ("f64", "11.0 % 3.0 * 2.0", 4.0),
+        ("f64", "5.0 % 0.0", None),
+    ],
+)
+def test_float_remainder_constants(kind, expr, expected):
+    (constant,) = source.constants([f"const A: {kind} = {expr}\n"])
+    assert constant.value == expected
+
+
 def test_int_comparison_constants(tmp_path):
     (tmp_path / "x.h").write_text(
         "#define SAME 1\n"

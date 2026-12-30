@@ -70,8 +70,9 @@ FENCE = re.compile(r"(?<!\w)[@\\](?:(code)(?:\{\.?([\w+-]*)[^}\n]*\})?|(verbatim
 MARK = r"(?:(?<![\w@\\])|(?<=[@\\]n))[@\\]"
 END_INTERNAL = re.compile(rf"{MARK}(?P<end>end)internal\b[ \t]*")
 # Markdown code is matched so that a command in it does not start a note.
+MARKDOWN_FENCE = r"^[ \t]*(?P<fence>`{3,}(?=[^`\n]*$)|~{3,})"
 INTERNAL = re.compile(
-    r"^[ \t]*(?P<fence>`{3,}(?=[^`\n]*$)|~{3,}).*?(?:^[ \t]*(?P=fence)|\Z)"
+    rf"{MARKDOWN_FENCE}.*?(?:^[ \t]*(?P=fence)|\Z)"
     r"|(?<!`)(?P<ticks>`+)(?!`)(?:(?!\n[ \t]*\n).)*?(?<!`)(?P=ticks)(?!`)"
     rf"|(?P<mark>{MARK}(?P<end>end)?internal\b[ \t]*)",
     re.S | re.M,
@@ -393,9 +394,33 @@ def line_breaks(lines: list[str]) -> list[str]:
     return out
 
 
+def without_diagrams(lines: list[str]) -> list[str]:
+    """Drop image directives and complete Dot blocks, keeping text after an unmatched opener."""
+    out: list[str] = []
+    start = None
+    fence = None
+    for line in lines:
+        if fence:
+            out.append(line)
+            if line.lstrip().startswith(fence):
+                fence = None
+            continue
+        if match := re.match(MARKDOWN_FENCE, line):
+            fence = match["fence"]
+        if re.match(r"\s*[@\\]image\b", line):
+            continue
+        if re.match(r"\s*[@\\]dot\b", line):
+            start = len(out)
+        out.append(line)
+        if start is not None and re.search(r"(?:^|\s)[@\\]enddot\s*$", line):
+            del out[start:]
+            start = None
+    return out
+
+
 def translated(lines: list[str]) -> list[str]:
     """Lines of text, with the Doxygen commands that we know in Markdown."""
-    lines = line_breaks(public(lines)[0])
+    lines = without_diagrams(line_breaks(public(lines)[0]))
     out: list[str] = []
     # A Doxygen command after some text starts a line of its own, so the
     # translations below see it as they see one at the start of a line.
