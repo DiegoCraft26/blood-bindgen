@@ -968,7 +968,9 @@ def _eval_float_expr_typed(text: str, *, allow_nonfinite: bool = False) -> tuple
             pos += 1
             continue
         if ch == ".":
-            m = re.match(r"\.(abs|floor|ceil|round|trunc|sqrt|min|max)\s*\(", text[pos:])
+            m = re.match(
+                r"\.(abs|floor|ceil|round|trunc|sqrt|cbrt|exp|exp2|ln|log2|log10|min|max|hypot)\s*\(", text[pos:]
+            )
             if m is None:
                 return None
             toks.append(("METHOD", m[1]))
@@ -1083,18 +1085,29 @@ def _eval_float_expr_typed(text: str, *, allow_nonfinite: bool = False) -> tuple
         whole = math.trunc(mag)
         return math.copysign(float(whole + (1 if mag - whole >= 0.5 else 0)), val)
 
+    def cbrt_exact(val: float) -> float:
+        res = math.cbrt(val)
+        if math.isfinite(res):
+            rounded = float(round(res))
+            if rounded * rounded * rounded == val and math.isclose(res, rounded, rel_tol=1e-15, abs_tol=0.0):
+                return math.copysign(abs(rounded), val)
+        return res
+
     def parse_methods(val: float) -> float:
         # Postfix binds tighter than unary minus: -1.5f64.abs() is -(1.5f64.abs()).
         nonlocal idx
         while peek() == "METHOD":
             name = toks[idx][1]
             idx += 1
-            if name in ("min", "max"):
+            if name in ("min", "max", "hypot"):
                 rhs = parse_add()
                 if peek() != ")":
                     raise ValueError
                 idx += 1
-                val = narrow(min(val, rhs) if name == "min" else max(val, rhs))
+                if name == "hypot":
+                    val = narrow(math.hypot(val, rhs))
+                else:
+                    val = narrow(min(val, rhs) if name == "min" else max(val, rhs))
             else:
                 if peek() != ")":
                     raise ValueError
@@ -1108,6 +1121,23 @@ def _eval_float_expr_typed(text: str, *, allow_nonfinite: bool = False) -> tuple
                     val = narrow(math.sqrt(val))
                 elif not math.isfinite(val) and allow_nonfinite:
                     val = abs(val) if name == "abs" else val
+                elif name in ("ln", "log2", "log10"):
+                    if val <= 0.0:
+                        if allow_nonfinite:
+                            val = -math.inf if val == 0.0 else math.nan
+                            continue
+                        raise ValueError
+                    log_fn = {"ln": math.log, "log2": math.log2, "log10": math.log10}[name]
+                    val = narrow(log_fn(val))
+                elif name in ("exp", "exp2"):
+                    exp_fn = math.exp if name == "exp" else math.exp2
+                    try:
+                        val = narrow(exp_fn(val))
+                    except OverflowError:
+                        if allow_nonfinite:
+                            val = math.inf
+                            continue
+                        raise ValueError from None
                 else:
                     fn = {
                         "abs": abs,
@@ -1115,6 +1145,7 @@ def _eval_float_expr_typed(text: str, *, allow_nonfinite: bool = False) -> tuple
                         "ceil": math.ceil,
                         "round": round_half_away,
                         "trunc": math.trunc,
+                        "cbrt": cbrt_exact,
                     }[name]  # type: ignore[index]
                     val = narrow(float(fn(val)))
         return val
@@ -1279,11 +1310,34 @@ def _eval_to_float(tokens: list[str]) -> float | None:
     return val if math.isfinite(val) else None
 
 
+def _eval_float_to_bits(tokens: list[str]) -> tuple[int, str] | None:
+    """Evaluate `<float-expr>.to_bits()` returning `(bits, target_int_type)` for typed `f32`/`f64` receivers."""
+    if len(tokens) < 5 or tokens[-4] != "." or tokens[-3] != "to_bits":
+        return None
+    if tokens[-2] != "(" or tokens[-1] != ")":
+        return None
+    recv_tokens = tokens[:-4]
+    if not recv_tokens:
+        return None
+    recv = _eval_float_expr_typed("".join(recv_tokens))
+    if recv is None or recv[1] not in ("f32", "f64"):
+        return None
+    val, suffix = recv
+    try:
+        if suffix == "f32":
+            return struct_.unpack("<I", struct_.pack("<f", val))[0], "u32"
+        return struct_.unpack("<Q", struct_.pack("<d", val))[0], "u64"
+    except (struct_.error, OverflowError):
+        return None
+
+
 def literal(tokens: list[str]) -> int | float | str | bytes | None:
     if tokens and tokens[0] == "if":
         return _eval_if_expr(tokens)
     if (to_float := _eval_to_float(tokens)) is not None:
         return to_float
+    if (to_bits := _eval_float_to_bits(tokens)) is not None:
+        return to_bits[0]
     if (
         len(tokens) == 2
         and tokens[0] == "b"
@@ -1304,7 +1358,10 @@ def literal(tokens: list[str]) -> int | float | str | bytes | None:
     if (float_val := _eval_float_expr(text)) is not None:
         return float_val
     if bits := re.fullmatch(
-        r"std\.f(32|64)\.from_bits\((?:(0x[\da-f_]+)(?:u32|u64)?|([0-9](?:[0-9_]*[0-9])?)(?:u\1)?)\)", text
+        r"std\.f(32|64)\.from_bits\((?:"
+        r"(0[xX][0-9a-fA-F](?:[0-9a-fA-F_]*[0-9a-fA-F])?)|([0-9](?:[0-9_]*[0-9])?)"
+        r")(?:u\1)?\)",
+        text,
     ):
         size = int(bits[1]) // 8
         digits = (bits[2] or bits[3]).replace("_", "")
@@ -1328,15 +1385,15 @@ FORMATS = dict(zip(INTS_AND_FLOATS, "bBhHiIqQnNfd", strict=True))
 
 def typed(tokens: list[str], kind: str) -> int | float | str | bytes | None:
     """The literal as its type holds it: an f32 is rounded, and None is a number out of range or of another type."""
-    if (
-        kind in _INT_TYPES
-        and tokens
-        and tokens[0] != "if"
-        and (typed_int := _eval_int_expr_typed(_join_expr_tokens(tokens))) is not None
-        and typed_int[1] is not None
-        and typed_int[1] != kind
-    ):
-        return None
+    if kind in _INT_TYPES and tokens and tokens[0] != "if":
+        if (to_bits := _eval_float_to_bits(tokens)) is not None and to_bits[1] != kind:
+            return None
+        if (
+            (typed_int := _eval_int_expr_typed(_join_expr_tokens(tokens))) is not None
+            and typed_int[1] is not None
+            and typed_int[1] != kind
+        ):
+            return None
     try:
         value = literal(tokens)
         if kind in FORMATS:

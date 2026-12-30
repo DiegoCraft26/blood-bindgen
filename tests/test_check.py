@@ -1162,6 +1162,12 @@ int f(void);
         ("RATIO: f32 = std.f32.from_bits(4294967296u32)", "unchecked"),
         ("RATIO: f32 = std.f32.from_bits(1069547520u64)", "unchecked"),
         ("RATIO: f32 = std.f32.from_bits(1069547520_u32)", "unchecked"),
+        ("RATIO: f32 = std.f32.from_bits(0x3fc0_0000)", "correct"),
+        ("RATIO: f32 = std.f32.from_bits(0X3FC00000u32)", "correct"),
+        ("RATIO: f32 = std.f32.from_bits(0x3fc00000u64)", "unchecked"),
+        ("RATIO: f32 = std.f32.from_bits(0x_3fc00000)", "unchecked"),
+        ("RATIO: f32 = std.f32.from_bits(0x3fc00000_u32)", "unchecked"),
+        ("RATIO: f32 = std.f32.from_bits(0x3fc00000_)", "unchecked"),
         ("RATIO: f32 = std.f32.from_bits(0x3ff8000000000000)", "unchecked"),
         ("TENTH: f32 = 0.1", "correct"),
         ("TENTH: f64 = 0.1", "unchecked"),
@@ -1181,6 +1187,7 @@ int f(void);
         ("PI: f64 = std.f64.from_bits(18446744073709551616u64)", "unchecked"),
         ("PI: f64 = std.f64.from_bits(4614500768194494464u32)", "unchecked"),
         ("PI: f64 = std.f64.from_bits(0x400a000000000000u64)", "correct"),
+        ("PI: f64 = std.f64.from_bits(0x1u32)", "unchecked"),
         ("SUM: i32 = 6", "correct"),
         ("FIRST: i32 = -1", "correct"),
         ("SECOND: i32 = 1", "incorrect"),
@@ -3102,6 +3109,147 @@ def test_check_unsigned_popcount(tmp_path):
         ["P_BAD"],
         ["P_SIGNED", "P_UNTYPED", "P_EXTRA_ARG", "P_WRONG_TY"],
     ), out
+
+
+def test_check_float_to_bits(tmp_path):
+    """Typed floating-point .to_bits() const methods evaluate to u32/u64 bit patterns."""
+    (tmp_path / "bits.h").write_text(
+        "#define TB64 0x3FF0000000000000ULL\n"
+        "#define TB32 0x3F800000U\n"
+        "#define NEG_ZERO32 0x80000000U\n"
+        "#define NEG_ZERO64 0x8000000000000000ULL\n"
+        "#define SUM32 0x3FC00000U\n"
+        "#define BAD32 0x40000000U\n"
+        "#define UNTYPED 0x3F800000U\n"
+        "#define EXTRA_ARG 0x3F800000U\n"
+        "#define WRONG_TY 0x3F800000ULL\n"
+    )
+    bindings = (
+        "const TB64: u64 = 1.0f64.to_bits();\n"
+        "const TB32: u32 = 1.0f32.to_bits();\n"
+        "const NEG_ZERO32: u32 = (-0.0f32).to_bits();\n"
+        "const NEG_ZERO64: u64 = (-0.0f64).to_bits();\n"
+        "const SUM32: u32 = (1.0f32 + 0.5f32).to_bits();\n"
+        "const BAD32: u32 = 1.0f32.to_bits();\n"
+        "const UNTYPED: u32 = 1.0.to_bits();\n"
+        "const EXTRA_ARG: u32 = 1.0f32.to_bits(1);\n"
+        "const WRONG_TY: u64 = 1.0f32.to_bits();\n"
+    )
+    code, out = check(tmp_path, bindings, tmp_path / "bits.h")
+    assert (
+        code,
+        [e["constant"] for e in out["correct"]],
+        [e["constant"] for e in out["incorrect"]],
+        [e["constant"] for e in out["unchecked"]],
+    ) == (
+        1,
+        ["TB64", "TB32", "NEG_ZERO32", "NEG_ZERO64", "SUM32"],
+        ["BAD32"],
+        ["UNTYPED", "EXTRA_ARG", "WRONG_TY"],
+    ), out
+
+
+@pytest.mark.parametrize(
+    "kind, expr, expected",
+    [
+        ("f64", "27.0f64.cbrt()", 3.0),
+        ("f64", "(-8.0f64).cbrt()", -2.0),
+        ("f32", "(-27.0f32).cbrt()", -3.0),
+        ("f64", "0.0f64.cbrt()", 0.0),
+        ("f64", "3.0f64.hypot(4.0f64)", 5.0),
+        ("f32", "3.0f32.hypot(4.0f32)", 5.0),
+        ("f64", "(-8.0f64).cbrt().abs().hypot(0.0f64)", 2.0),
+        ("f64", "(3.0f64.hypot(4.0f64) + 3.0f64).cbrt()", 2.0),
+        ("f64", "27.0f64.cbrt(1.0f64)", None),
+        ("f64", "3.0f64.hypot()", None),
+        ("f64", "3.0f64.hypot(4.0f64, 5.0f64)", None),
+        ("f64", "3.0f64.hypot(4.0f32)", None),
+        ("f32", "3.4e38f32.hypot(3.4e38f32)", None),
+        ("f64", "1.5e308f64.hypot(1.5e308f64)", None),
+    ],
+)
+def test_float_cbrt_and_hypot_values(kind, expr, expected):
+    (constant,) = source.constants([f"const A: {kind} = {expr};\n"])
+    assert constant.value == expected
+
+
+def test_check_float_cbrt_and_hypot(tmp_path):
+    (tmp_path / "m.h").write_text("#define CBRT_27 3.0\n#define HYP 5.0\n#define BAD 4.0\n#define OVER 1.0\n")
+    bindings = (
+        "const CBRT_27: f64 = 27.0f64.cbrt();\n"
+        "const HYP: f64 = 3.0f64.hypot(4.0f64);\n"
+        "const BAD: f64 = 3.0f64.hypot(4.0f64);\n"
+        "const OVER: f32 = 3.4e38f32.hypot(3.4e38f32);\n"
+    )
+    code, out = check(tmp_path, bindings, tmp_path / "m.h")
+    assert (
+        code,
+        [e["constant"] for e in out["correct"]],
+        [e["constant"] for e in out["incorrect"]],
+        [e["constant"] for e in out["unchecked"]],
+    ) == (1, ["CBRT_27", "HYP"], ["BAD"], ["OVER"]), out
+
+
+@pytest.mark.parametrize(
+    "kind, expr, expected",
+    [
+        ("f64", "0.0f64.exp()", 1.0),
+        ("f32", "0.0f32.exp()", 1.0),
+        ("f64", "3.0f64.exp2()", 8.0),
+        ("f32", "4.0f32.exp2()", 16.0),
+        ("f64", "1.0f64.ln()", 0.0),
+        ("f32", "1.0f32.ln()", 0.0),
+        ("f64", "8.0f64.log2()", 3.0),
+        ("f32", "16.0f32.log2()", 4.0),
+        ("f64", "100.0f64.log10()", 2.0),
+        ("f32", "1000.0f32.log10()", 3.0),
+        ("f64", "3.0f64.exp2().log2()", 3.0),
+        ("f64", "0.0f64.exp().ln()", 0.0),
+        ("f64", "0.0f64.ln()", None),
+        ("f64", "(-1.0f64).ln()", None),
+        ("f64", "(-1.0f64).log2()", None),
+        ("f64", "0.0f64.log10()", None),
+        ("f64", "1000.0f64.exp()", None),
+        ("f32", "100.0f32.exp()", None),
+        ("f64", "2000.0f64.exp2()", None),
+        ("f32", "130.0f32.exp2()", None),
+        ("f64", "0.0f64.exp(1.0f64)", None),
+        ("f64", "8.0f64.log2(2.0f64)", None),
+    ],
+)
+def test_float_exp_and_log_values(kind, expr, expected):
+    (constant,) = source.constants([f"const A: {kind} = {expr};\n"])
+    assert constant.value == expected
+
+
+def test_check_float_exp_and_log(tmp_path):
+    (tmp_path / "exp.h").write_text(
+        "#define EXP0 1.0\n"
+        "#define EXP2_3 8.0\n"
+        "#define LN1 0.0\n"
+        "#define LOG2_8 3.0\n"
+        "#define LOG10_100 2.0\n"
+        "#define BAD 9.0\n"
+        "#define DOMAIN 0.0\n"
+        "#define OVER 1.0\n"
+    )
+    bindings = (
+        "const EXP0: f64 = 0.0f64.exp();\n"
+        "const EXP2_3: f64 = 3.0f64.exp2();\n"
+        "const LN1: f64 = 1.0f64.ln();\n"
+        "const LOG2_8: f64 = 8.0f64.log2();\n"
+        "const LOG10_100: f64 = 100.0f64.log10();\n"
+        "const BAD: f64 = 3.0f64.exp2();\n"
+        "const DOMAIN: f64 = 0.0f64.ln();\n"
+        "const OVER: f64 = 1000.0f64.exp();\n"
+    )
+    code, out = check(tmp_path, bindings, tmp_path / "exp.h")
+    assert (
+        code,
+        [e["constant"] for e in out["correct"]],
+        [e["constant"] for e in out["incorrect"]],
+        [e["constant"] for e in out["unchecked"]],
+    ) == (1, ["EXP0", "EXP2_3", "LN1", "LOG2_8", "LOG10_100"], ["BAD"], ["DOMAIN", "OVER"]), out
 
 
 def test_check_float_predicates(tmp_path):
