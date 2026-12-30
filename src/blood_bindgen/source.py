@@ -1260,11 +1260,34 @@ def _eval_to_float(tokens: list[str]) -> float | None:
     return val if math.isfinite(val) else None
 
 
+def _eval_float_to_bits(tokens: list[str]) -> tuple[int, str] | None:
+    """Evaluate `<float-expr>.to_bits()` returning `(bits, target_int_type)` for typed `f32`/`f64` receivers."""
+    if len(tokens) < 5 or tokens[-4] != "." or tokens[-3] != "to_bits":
+        return None
+    if tokens[-2] != "(" or tokens[-1] != ")":
+        return None
+    recv_tokens = tokens[:-4]
+    if not recv_tokens:
+        return None
+    recv = _eval_float_expr_typed("".join(recv_tokens))
+    if recv is None or recv[1] not in ("f32", "f64"):
+        return None
+    val, suffix = recv
+    try:
+        if suffix == "f32":
+            return struct_.unpack("<I", struct_.pack("<f", val))[0], "u32"
+        return struct_.unpack("<Q", struct_.pack("<d", val))[0], "u64"
+    except (struct_.error, OverflowError):
+        return None
+
+
 def literal(tokens: list[str]) -> int | float | str | bytes | None:
     if tokens and tokens[0] == "if":
         return _eval_if_expr(tokens)
     if (to_float := _eval_to_float(tokens)) is not None:
         return to_float
+    if (to_bits := _eval_float_to_bits(tokens)) is not None:
+        return to_bits[0]
     if (
         len(tokens) == 2
         and tokens[0] == "b"
@@ -1285,7 +1308,10 @@ def literal(tokens: list[str]) -> int | float | str | bytes | None:
     if (float_val := _eval_float_expr(text)) is not None:
         return float_val
     if bits := re.fullmatch(
-        r"std\.f(32|64)\.from_bits\((?:(0x[\da-f_]+)(?:u32|u64)?|([0-9](?:[0-9_]*[0-9])?)(?:u\1)?)\)", text
+        r"std\.f(32|64)\.from_bits\((?:"
+        r"(0[xX][0-9a-fA-F](?:[0-9a-fA-F_]*[0-9a-fA-F])?)|([0-9](?:[0-9_]*[0-9])?)"
+        r")(?:u\1)?\)",
+        text,
     ):
         size = int(bits[1]) // 8
         digits = (bits[2] or bits[3]).replace("_", "")
@@ -1309,15 +1335,15 @@ FORMATS = dict(zip(INTS_AND_FLOATS, "bBhHiIqQnNfd", strict=True))
 
 def typed(tokens: list[str], kind: str) -> int | float | str | bytes | None:
     """The literal as its type holds it: an f32 is rounded, and None is a number out of range or of another type."""
-    if (
-        kind in _INT_TYPES
-        and tokens
-        and tokens[0] != "if"
-        and (typed_int := _eval_int_expr_typed(_join_expr_tokens(tokens))) is not None
-        and typed_int[1] is not None
-        and typed_int[1] != kind
-    ):
-        return None
+    if kind in _INT_TYPES and tokens and tokens[0] != "if":
+        if (to_bits := _eval_float_to_bits(tokens)) is not None and to_bits[1] != kind:
+            return None
+        if (
+            (typed_int := _eval_int_expr_typed(_join_expr_tokens(tokens))) is not None
+            and typed_int[1] is not None
+            and typed_int[1] != kind
+        ):
+            return None
     try:
         value = literal(tokens)
         if kind in FORMATS:

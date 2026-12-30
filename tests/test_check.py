@@ -1162,6 +1162,12 @@ int f(void);
         ("RATIO: f32 = std.f32.from_bits(4294967296u32)", "unchecked"),
         ("RATIO: f32 = std.f32.from_bits(1069547520u64)", "unchecked"),
         ("RATIO: f32 = std.f32.from_bits(1069547520_u32)", "unchecked"),
+        ("RATIO: f32 = std.f32.from_bits(0x3fc0_0000)", "correct"),
+        ("RATIO: f32 = std.f32.from_bits(0X3FC00000u32)", "correct"),
+        ("RATIO: f32 = std.f32.from_bits(0x3fc00000u64)", "unchecked"),
+        ("RATIO: f32 = std.f32.from_bits(0x_3fc00000)", "unchecked"),
+        ("RATIO: f32 = std.f32.from_bits(0x3fc00000_u32)", "unchecked"),
+        ("RATIO: f32 = std.f32.from_bits(0x3fc00000_)", "unchecked"),
         ("RATIO: f32 = std.f32.from_bits(0x3ff8000000000000)", "unchecked"),
         ("TENTH: f32 = 0.1", "correct"),
         ("TENTH: f64 = 0.1", "unchecked"),
@@ -1181,6 +1187,7 @@ int f(void);
         ("PI: f64 = std.f64.from_bits(18446744073709551616u64)", "unchecked"),
         ("PI: f64 = std.f64.from_bits(4614500768194494464u32)", "unchecked"),
         ("PI: f64 = std.f64.from_bits(0x400a000000000000u64)", "correct"),
+        ("PI: f64 = std.f64.from_bits(0x1u32)", "unchecked"),
         ("SUM: i32 = 6", "correct"),
         ("FIRST: i32 = -1", "correct"),
         ("SECOND: i32 = 1", "incorrect"),
@@ -3101,6 +3108,44 @@ def test_check_unsigned_popcount(tmp_path):
         ["P_U8", "P_U8_ZERO", "P_U8_ALL", "P_U16", "P_U32", "P_U64", "P_U64_ALL", "P_USIZE", "P_CHAIN"],
         ["P_BAD"],
         ["P_SIGNED", "P_UNTYPED", "P_EXTRA_ARG", "P_WRONG_TY"],
+    ), out
+
+
+def test_check_float_to_bits(tmp_path):
+    """Typed floating-point .to_bits() const methods evaluate to u32/u64 bit patterns."""
+    (tmp_path / "bits.h").write_text(
+        "#define TB64 0x3FF0000000000000ULL\n"
+        "#define TB32 0x3F800000U\n"
+        "#define NEG_ZERO32 0x80000000U\n"
+        "#define NEG_ZERO64 0x8000000000000000ULL\n"
+        "#define SUM32 0x3FC00000U\n"
+        "#define BAD32 0x40000000U\n"
+        "#define UNTYPED 0x3F800000U\n"
+        "#define EXTRA_ARG 0x3F800000U\n"
+        "#define WRONG_TY 0x3F800000ULL\n"
+    )
+    bindings = (
+        "const TB64: u64 = 1.0f64.to_bits();\n"
+        "const TB32: u32 = 1.0f32.to_bits();\n"
+        "const NEG_ZERO32: u32 = (-0.0f32).to_bits();\n"
+        "const NEG_ZERO64: u64 = (-0.0f64).to_bits();\n"
+        "const SUM32: u32 = (1.0f32 + 0.5f32).to_bits();\n"
+        "const BAD32: u32 = 1.0f32.to_bits();\n"
+        "const UNTYPED: u32 = 1.0.to_bits();\n"
+        "const EXTRA_ARG: u32 = 1.0f32.to_bits(1);\n"
+        "const WRONG_TY: u64 = 1.0f32.to_bits();\n"
+    )
+    code, out = check(tmp_path, bindings, tmp_path / "bits.h")
+    assert (
+        code,
+        [e["constant"] for e in out["correct"]],
+        [e["constant"] for e in out["incorrect"]],
+        [e["constant"] for e in out["unchecked"]],
+    ) == (
+        1,
+        ["TB64", "TB32", "NEG_ZERO32", "NEG_ZERO64", "SUM32"],
+        ["BAD32"],
+        ["UNTYPED", "EXTRA_ARG", "WRONG_TY"],
     ), out
 
 
