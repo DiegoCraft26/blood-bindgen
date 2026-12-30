@@ -489,6 +489,10 @@ def _eval_bit_method(val: int, ty: str | None, method: str, count: int | None = 
         return bits - masked.bit_length()
     if method == "trailing_zeros":
         return (masked & -masked).bit_length() - 1 if masked else bits
+    if method == "popcount":
+        if signed:
+            raise ValueError  # Blood only defines .popcount() on unsigned integers
+        return masked.bit_count()
     if method == "swap_bytes":
         result = int.from_bytes(masked.to_bytes(bits // 8, "little"), "big")
     elif method == "reverse_bits":
@@ -501,7 +505,7 @@ def _eval_bit_method(val: int, ty: str | None, method: str, count: int | None = 
     return _wrap_int(result, bits, signed)
 
 
-def _eval_int_expr(text: str) -> int | None:
+def _eval_int_expr_typed(text: str) -> tuple[int, str | None] | None:
     """Safely evaluate constant integer expressions with operators, `as` casts, and typed integer methods."""
     pos, n = 0, len(text)
     toks: list[tuple[str, int | str | None, str | None]] = []
@@ -669,7 +673,7 @@ def _eval_int_expr(text: str) -> int | None:
                 if not (lo < val <= hi):
                     raise ValueError
                 val = abs(val)
-            elif method in ("leading_zeros", "trailing_zeros", "swap_bytes", "reverse_bits"):
+            elif method in ("leading_zeros", "trailing_zeros", "popcount", "swap_bytes", "reverse_bits"):
                 if peek() != ")":
                     raise ValueError
                 idx += 1
@@ -733,10 +737,15 @@ def _eval_int_expr(text: str) -> int | None:
         raise ValueError  # unexpected token
 
     try:
-        result, _ = parse_or()
+        result, result_ty = parse_or()
     except ValueError:
         return None
-    return result if idx == len(toks) else None
+    return (result, result_ty) if idx == len(toks) else None
+
+
+def _eval_int_expr(text: str) -> int | None:
+    res = _eval_int_expr_typed(text)
+    return res[0] if res is not None else None
 
 
 def _parse_number(tokens: list[str]) -> int | float | None:
@@ -1241,6 +1250,15 @@ FORMATS = dict(zip(INTS_AND_FLOATS, "bBhHiIqQnNfd", strict=True))
 
 def typed(tokens: list[str], kind: str) -> int | float | str | bytes | None:
     """The literal as its type holds it: an f32 is rounded, and None is a number out of range or of another type."""
+    if (
+        kind in _INT_TYPES
+        and tokens
+        and tokens[0] != "if"
+        and (typed_int := _eval_int_expr_typed(_join_expr_tokens(tokens))) is not None
+        and typed_int[1] is not None
+        and typed_int[1] != kind
+    ):
+        return None
     try:
         value = literal(tokens)
         if kind in FORMATS:

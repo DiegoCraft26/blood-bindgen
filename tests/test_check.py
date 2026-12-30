@@ -2937,3 +2937,51 @@ def test_numeric_to_conversions_in_constants(tmp_path):
         [e["constant"] for e in out["incorrect"]],
         [e["constant"] for e in out["unchecked"]],
     ) == (1, ["ALL", "LIMIT", "TWO", "HALF_F32"], ["BAD_INT"], ["BAD_ARG"]), out
+
+
+def test_check_unsigned_popcount(tmp_path):
+    """Unsigned typed .popcount() const methods are evaluated and keep the receiver type."""
+    (tmp_path / "pop.h").write_text(
+        "#define P_U8 4\n"
+        "#define P_U8_ZERO 0\n"
+        "#define P_U8_ALL 8\n"
+        "#define P_U16 8\n"
+        "#define P_U32 8\n"
+        "#define P_U64 16\n"
+        "#define P_U64_ALL 64\n"
+        "#define P_USIZE 3\n"
+        "#define P_CHAIN 1\n"
+        "#define P_BAD 9\n"
+        "#define P_SIGNED 3\n"
+        "#define P_UNTYPED 4\n"
+        "#define P_EXTRA_ARG 4\n"
+        "#define P_WRONG_TY 4\n"
+    )
+    bindings = (
+        "const P_U8: u8 = 0x0Fu8.popcount();\n"
+        "const P_U8_ZERO: u8 = 0u8.popcount();\n"
+        "const P_U8_ALL: u8 = 0xFFu8.popcount();\n"
+        "const P_U16: u16 = 0x00FFu16.popcount();\n"
+        "const P_U32: u32 = 0xF0F0u32.popcount();\n"
+        "const P_U64: u64 = 0xFFFF_0000u64.popcount();\n"
+        "const P_U64_ALL: u64 = 0xFFFF_FFFF_FFFF_FFFFu64.popcount();\n"
+        "const P_USIZE: usize = 0b1011usize.popcount();\n"
+        "const P_CHAIN: u8 = 0x0Fu8.popcount().popcount();\n"
+        "const P_BAD: u32 = 0xF0F0u32.popcount();\n"
+        "const P_SIGNED: i32 = 7i32.popcount();\n"
+        "const P_UNTYPED: u32 = 0x0F.popcount();\n"
+        "const P_EXTRA_ARG: u8 = 0x0Fu8.popcount(1);\n"
+        "const P_WRONG_TY: u32 = 0x0Fu8.popcount();\n"
+    )
+    code, out = check(tmp_path, bindings, tmp_path / "pop.h")
+    assert (
+        code,
+        [e["constant"] for e in out["correct"]],
+        [e["constant"] for e in out["incorrect"]],
+        [e["constant"] for e in out["unchecked"]],
+    ) == (
+        1,
+        ["P_U8", "P_U8_ZERO", "P_U8_ALL", "P_U16", "P_U32", "P_U64", "P_U64_ALL", "P_USIZE", "P_CHAIN"],
+        ["P_BAD"],
+        ["P_SIGNED", "P_UNTYPED", "P_EXTRA_ARG", "P_WRONG_TY"],
+    ), out
