@@ -1273,7 +1273,10 @@ def literal(tokens: list[str]) -> int | float | str | bytes | None:
     if (float_val := _eval_float_expr(text)) is not None:
         return float_val
     if bits := re.fullmatch(
-        r"std\.f(32|64)\.from_bits\((?:(0x[\da-f_]+)(?:u32|u64)?|([0-9](?:[0-9_]*[0-9])?)(?:u\1)?)\)", text
+        r"std\.f(32|64)\.from_bits\((?:"
+        r"(0[xX][0-9a-fA-F](?:[0-9a-fA-F_]*[0-9a-fA-F])?)|([0-9](?:[0-9_]*[0-9])?)"
+        r")(?:u\1)?\)",
+        text,
     ):
         size = int(bits[1]) // 8
         digits = (bits[2] or bits[3]).replace("_", "")
