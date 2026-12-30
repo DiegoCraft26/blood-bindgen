@@ -473,10 +473,10 @@ def _merge_int_type(lhs: str | None, rhs: str | None) -> str | None:
         return rhs
     if rhs is None or lhs == rhs:
         return lhs
-    return None
+    raise ValueError  # conflicting suffixes must not look like an untyped method argument
 
 
-def _eval_bit_zeros(val: int, ty: str | None, method: str) -> int:
+def _eval_bit_method(val: int, ty: str | None, method: str, count: int | None = None) -> int:
     if ty is None:
         raise ValueError  # untyped receiver has no bit width
     bits, signed = _INT_TYPES[ty]
@@ -485,11 +485,20 @@ def _eval_bit_zeros(val: int, ty: str | None, method: str) -> int:
     if not (lo <= val < hi):
         raise ValueError  # value out of range for receiver type
     masked = val & ((1 << bits) - 1)
-    if masked == 0:
-        return bits
     if method == "leading_zeros":
         return bits - masked.bit_length()
-    return (masked & -masked).bit_length() - 1
+    if method == "trailing_zeros":
+        return (masked & -masked).bit_length() - 1 if masked else bits
+    if method == "swap_bytes":
+        result = int.from_bytes(masked.to_bytes(bits // 8, "little"), "big")
+    elif method == "reverse_bits":
+        result = int(f"{masked:0{bits}b}"[::-1], 2)
+    else:
+        if count is None or not 0 <= count < hi:
+            raise ValueError
+        shift = (count if method == "rotate_left" else -count) % bits
+        result = (masked << shift) | (masked >> (bits - shift))
+    return _wrap_int(result, bits, signed)
 
 
 def _eval_int_expr(text: str) -> int | None:
@@ -660,12 +669,19 @@ def _eval_int_expr(text: str) -> int | None:
                 if not (lo < val <= hi):
                     raise ValueError
                 val = abs(val)
-            elif method in ("leading_zeros", "trailing_zeros"):
+            elif method in ("leading_zeros", "trailing_zeros", "swap_bytes", "reverse_bits"):
                 if peek() != ")":
-                    raise ValueError  # bit-zero methods take no arguments
+                    raise ValueError
                 idx += 1
-                val = _eval_bit_zeros(val, ty, method)
-                ty = "u32"
+                val = _eval_bit_method(val, ty, method)
+                if method in ("leading_zeros", "trailing_zeros"):
+                    ty = "u32"
+            elif method in ("rotate_left", "rotate_right"):
+                count, count_ty = parse_or()
+                if peek() != ")" or (count_ty is not None and count_ty != ty):
+                    raise ValueError
+                idx += 1
+                val = _eval_bit_method(val, ty, method, count)
             elif method in ("wrapping_add", "wrapping_sub", "wrapping_mul", "saturating_add", "saturating_sub"):
                 arg_val, arg_ty = parse_or()
                 if peek() != ")":

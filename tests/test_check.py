@@ -2697,3 +2697,58 @@ def test_check_leading_and_trailing_zeros_constants(tmp_path):
         ["BAD"],
         ["UNTYPED_LZ", "UNTYPED_TZ", "UNSUPPORTED", "EXTRA_ARG"],
     ), out
+
+
+def test_check_integer_bit_methods(tmp_path):
+    header = tmp_path / "bits.h"
+    header.write_text(
+        "#define SWAPPED 0x04030201\n#define REVERSED 240\n#define LEFT 3\n#define RIGHT 192\n"
+        "#define SIGNED -128\n#define CHAIN 192\n#define WRONG 0\n#define UNKNOWN 1\n"
+    )
+    bindings = (
+        "const SWAPPED: u32 = 0x01020304u32.swap_bytes()\n"
+        "const REVERSED: u8 = 0x0fu8.reverse_bits()\n"
+        "const LEFT: u8 = 0x81u8.rotate_left(1)\n"
+        "const RIGHT: u8 = 0x81u8.rotate_right(9)\n"
+        "const SIGNED: i8 = 1i8.rotate_right(1)\n"
+        "const CHAIN: u8 = 0x81u8.rotate_left(1).reverse_bits()\n"
+        "const WRONG: u16 = 1u16.swap_bytes()\n"
+        "const UNKNOWN: u32 = 1.reverse_bits()\n"
+    )
+    code, out = check(tmp_path, bindings, header)
+    assert code == 1
+    assert [e["constant"] for e in out["correct"]] == ["SWAPPED", "REVERSED", "LEFT", "RIGHT", "SIGNED", "CHAIN"]
+    assert [e["constant"] for e in out["incorrect"]] == ["WRONG"]
+    assert [e["constant"] for e in out["unchecked"]] == ["UNKNOWN"]
+
+
+@pytest.mark.parametrize(
+    "kind, expr, expected",
+    [
+        ("u8", "0xf0u8.swap_bytes()", 240),
+        ("i16", "(-256i16).swap_bytes()", 255),
+        ("u64", "1u64.swap_bytes()", 1 << 56),
+        ("usize", "1usize.swap_bytes().swap_bytes()", 1),
+        ("isize", "(-2isize).reverse_bits().reverse_bits()", -2),
+        ("i8", "1i8.reverse_bits()", -128),
+        ("i8", "(-128i8).rotate_left(9)", 1),
+        ("u16", "0x1234u16.rotate_right(16)", 0x1234),
+        ("u8", "1u8.rotate_left(0)", 1),
+        ("u8", "1u8.rotate_left(8 + 1u8)", 2),
+        ("u32", "1u8.reverse_bits().leading_zeros()", 0),
+        ("u8", "1.swap_bytes()", None),
+        ("u8", "1.rotate_left(1)", None),
+        ("u8", "1u8.reverse_bits(2)", None),
+        ("u8", "1u8.swap_bytes(1)", None),
+        ("u8", "1u8.rotate_right()", None),
+        ("i8", "1i8.rotate_left(-1)", None),
+        ("u8", "1u8.rotate_right(256)", None),
+        ("u8", "1u8.rotate_left(1u32)", None),
+        ("u8", "1u8.rotate_left(1u8 + 1u16)", None),
+        ("u8", "256u8.rotate_left(1)", None),
+        ("i8", "(-129i8).reverse_bits()", None),
+    ],
+)
+def test_integer_bit_method_values(kind, expr, expected):
+    (constant,) = source.constants([f"const A: {kind} = {expr}\n"])
+    assert constant.value == expected
