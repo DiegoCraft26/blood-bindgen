@@ -74,6 +74,13 @@ def arguments(argv):
         metavar="GLOB",
         help="allow matching unchecked names with --fail-on-unchecked (repeatable)",
     )
+    c.add_argument("--only", **many, metavar="GLOB", help="check only matching names (repeatable)")
+    c.add_argument(
+        "--exclude",
+        **many,
+        metavar="GLOB",
+        help="skip matching names, overriding --only (repeatable)",
+    )
     c.add_argument("--format", choices=("json", "text"), default="json", help="output format (default: json)")
     c.add_argument("--std", help="language standard of HEADER, such as c++20 or c23")
     return parser.parse_args(argv)
@@ -213,6 +220,19 @@ def entry_name(entry: dict) -> str:
 def check(a) -> dict:
     pkg_config(a)
     report = module("check").check(a.header, a.bindings, a.include, a.define, a.before, a.struct, a.std)
+    names = [entry_name(entry) for kind in ("correct", "incorrect", "unchecked") for entry in report[kind]]
+    for option in ("only", "exclude"):
+        for pattern in dict.fromkeys(getattr(a, option)):
+            if not any(fnmatch.fnmatchcase(name, pattern) for name in names):
+                print(f"blood-bindgen: --{option} {pattern!r} matches nothing", file=sys.stderr)
+    if a.only or a.exclude:
+        for kind in ("correct", "incorrect", "unchecked"):
+            report[kind] = [
+                entry
+                for entry in report[kind]
+                if (not a.only or any(fnmatch.fnmatchcase(entry_name(entry), p) for p in a.only))
+                and not any(fnmatch.fnmatchcase(entry_name(entry), p) for p in a.exclude)
+            ]
     used: set[str] = set()
     remaining = []
     for entry in report["unchecked"]:
@@ -226,8 +246,7 @@ def check(a) -> dict:
     for pattern in dict.fromkeys(a.allow_unchecked):
         if pattern not in used:
             print(f"blood-bindgen: --allow-unchecked {pattern!r} matches nothing", file=sys.stderr)
-    if a.fail_on_unchecked and remaining:
-        report["ok"] = False
+    report["ok"] = not report["incorrect"] and not (a.fail_on_unchecked and remaining)
     return report
 
 

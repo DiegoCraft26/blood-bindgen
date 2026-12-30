@@ -659,6 +659,71 @@ def test_check_allow_unchecked_globs_and_stale_warning(tmp_path):
     assert code == 1 and not out["ok"] and out["incorrect"], out
 
 
+def test_check_only_and_exclude_globs(tmp_path):
+    (tmp_path / "x.h").write_text("int foo_ok(int a);\nint foo_bad(int a);\nint legacy_bad(int a);\n")
+    bindings = (
+        "extern service L {\n"
+        "    fn foo_ok(a: i32) -> i32\n"
+        "    fn foo_bad(a: i64) -> i32\n"
+        "    fn legacy_bad(a: i64) -> i32\n"
+        "    fn missing_one()\n"
+        "}\n"
+    )
+    (tmp_path / "x.blood").write_text(bindings)
+    base = ("check", "x.h", "x.blood")
+
+    # Without filtering, both incorrect declarations fail the check.
+    code, out, r = cli(*base, cwd=tmp_path)
+    assert code == 1 and not out["ok"] and r.stderr == "", out
+    assert {e["function"] for e in out["incorrect"]} == {"L.foo_bad", "L.legacy_bad"}, out
+
+    # --only keeps matching declarations in every list and drops the rest.
+    code, out, r = cli(*base, "--only", "L.foo*", cwd=tmp_path)
+    assert code == 1 and not out["ok"] and r.stderr == "", out
+    assert [e["function"] for e in out["correct"]] == ["L.foo_ok"], out
+    assert [e["function"] for e in out["incorrect"]] == ["L.foo_bad"], out
+    assert out["unchecked"] == [], out
+
+    # Filtering out every incorrect declaration turns the exit code 0.
+    code, out, _ = cli(*base, "--only", "L.foo_ok", cwd=tmp_path)
+    assert code == 0 and out["ok"] and out["incorrect"] == [], out
+
+    # --exclude overrides --only, and filtering happens before --fail-on-unchecked.
+    code, out, r = cli(
+        *base,
+        "--only",
+        "L.*",
+        "--exclude",
+        "L.legacy_*",
+        "--exclude",
+        "L.foo_bad",
+        "--fail-on-unchecked",
+        "--allow-unchecked",
+        "L.missing_one",
+        cwd=tmp_path,
+    )
+    assert code == 0 and out["ok"] and r.stderr == "", (out, r.stderr)
+    assert [e["function"] for e in out["correct"]] == ["L.foo_ok"], out
+    assert out["incorrect"] == [], out
+    assert [e["function"] for e in out["unchecked"]] == ["L.missing_one"], out
+
+    # Patterns that match nothing warn on stderr, deduplicated.
+    code, out, r = cli(
+        *base,
+        "--only",
+        "stale.*",
+        "--only",
+        "stale.*",
+        "--exclude",
+        "also-stale.*",
+        cwd=tmp_path,
+    )
+    assert code == 0 and out["ok"], out
+    assert r.stderr == (
+        "blood-bindgen: --only 'stale.*' matches nothing\nblood-bindgen: --exclude 'also-stale.*' matches nothing\n"
+    )
+
+
 def test_format_check_text_marks_allowed_unchecked():
     from blood_bindgen.cli import format_check_text
 
