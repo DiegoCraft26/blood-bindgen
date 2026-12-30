@@ -2544,6 +2544,80 @@ def test_int_const_methods(tmp_path):
     ), out
 
 
+def test_saturating_mul_and_wrapping_neg_constants(tmp_path):
+    (tmp_path / "x.h").write_text(
+        "#define SMUL_U8 255\n"
+        "#define SMUL_U8_OK 30\n"
+        "#define SMUL_I8_HI 127\n"
+        "#define SMUL_I8_LO (-128)\n"
+        "#define SMUL_I8_NEG_NEG 127\n"
+        "#define WNEG_I8_MIN (-128)\n"
+        "#define WNEG_I32 2\n"
+        "#define WNEG_U8 255\n"
+        "#define WNEG_U8_ZERO 0\n"
+        "#define CHAINED 255\n"
+        "#define WRONG 1\n"
+        "#define UNTYPED_SMUL 10\n"
+        "#define UNTYPED_WNEG (-5)\n"
+        "#define TYPE_MISMATCH 10\n"
+        "#define OUT_OF_RANGE_RECV 1\n"
+        "#define OUT_OF_RANGE_ARG 1\n"
+        "#define BAD_SMUL_ARITY 1\n"
+        "#define BAD_WNEG_ARITY 1\n"
+    )
+    bindings = (
+        "const SMUL_U8: u8 = 0x41u8.saturating_mul(10u8)\n"
+        "const SMUL_U8_OK: u8 = 5u8.saturating_mul(6u8)\n"
+        "const SMUL_I8_HI: i8 = 20i8.saturating_mul(10i8)\n"
+        "const SMUL_I8_LO: i8 = (-20i8).saturating_mul(10i8)\n"
+        "const SMUL_I8_NEG_NEG: i8 = (-128i8).saturating_mul(-1i8)\n"
+        "const WNEG_I8_MIN: i8 = (-128i8).wrapping_neg()\n"
+        "const WNEG_I32: i32 = (-2i32).wrapping_neg()\n"
+        "const WNEG_U8: u8 = 1u8.wrapping_neg()\n"
+        "const WNEG_U8_ZERO: u8 = 0u8.wrapping_neg()\n"
+        "const CHAINED: u8 = 1u8.wrapping_neg().saturating_mul(2u8)\n"
+        "const WRONG: u8 = 0x41u8.saturating_mul(10u8)\n"
+        "const UNTYPED_SMUL: u8 = 5.saturating_mul(2)\n"
+        "const UNTYPED_WNEG: i32 = 5.wrapping_neg()\n"
+        "const TYPE_MISMATCH: u8 = 5u8.saturating_mul(2i8)\n"
+        "const OUT_OF_RANGE_RECV: u8 = 300u8.wrapping_neg()\n"
+        "const OUT_OF_RANGE_ARG: u8 = 1u8.saturating_mul(300)\n"
+        "const BAD_SMUL_ARITY: u8 = 1u8.saturating_mul()\n"
+        "const BAD_WNEG_ARITY: i32 = 1i32.wrapping_neg(1i32)\n"
+    )
+    code, out = check(tmp_path, bindings, tmp_path / "x.h")
+    assert (
+        code,
+        [e["constant"] for e in out["correct"]],
+        [e["constant"] for e in out["incorrect"]],
+        [e["constant"] for e in out["unchecked"]],
+    ) == (
+        1,
+        [
+            "SMUL_U8",
+            "SMUL_U8_OK",
+            "SMUL_I8_HI",
+            "SMUL_I8_LO",
+            "SMUL_I8_NEG_NEG",
+            "WNEG_I8_MIN",
+            "WNEG_I32",
+            "WNEG_U8",
+            "WNEG_U8_ZERO",
+            "CHAINED",
+        ],
+        ["WRONG"],
+        [
+            "UNTYPED_SMUL",
+            "UNTYPED_WNEG",
+            "TYPE_MISMATCH",
+            "OUT_OF_RANGE_RECV",
+            "OUT_OF_RANGE_ARG",
+            "BAD_SMUL_ARITY",
+            "BAD_WNEG_ARITY",
+        ],
+    ), out
+
+
 def test_float_comparison_constants(tmp_path):
     """Typed floating-point comparison const expressions are evaluated."""
     (tmp_path / "x.h").write_text(

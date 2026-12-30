@@ -690,7 +690,26 @@ def _eval_int_expr(text: str) -> int | None:
                 bits, signed = _INT_TYPES[target_ty]
                 val = _wrap_int(val, bits, signed)
                 ty = target_ty
-            elif method in ("wrapping_add", "wrapping_sub", "wrapping_mul", "saturating_add", "saturating_sub"):
+            elif method == "wrapping_neg":
+                if peek() != ")":
+                    raise ValueError  # wrapping_neg() takes no arguments
+                idx += 1
+                if ty is None:
+                    raise ValueError
+                bits, signed = _INT_TYPES[ty]
+                lo = -(1 << (bits - 1)) if signed else 0
+                hi = (1 << (bits - 1)) - 1 if signed else (1 << bits) - 1
+                if not (lo <= val <= hi):
+                    raise ValueError
+                val = _wrap_int(-val, bits, signed)
+            elif method in (
+                "wrapping_add",
+                "wrapping_sub",
+                "wrapping_mul",
+                "saturating_add",
+                "saturating_sub",
+                "saturating_mul",
+            ):
                 arg_val, arg_ty = parse_or()
                 if peek() != ")":
                     raise ValueError  # expected `)` after method argument
@@ -710,8 +729,10 @@ def _eval_int_expr(text: str) -> int | None:
                     val = _wrap_int(val * arg_val, bits, signed)
                 elif method == "saturating_add":
                     val = max(lo, min(hi, val + arg_val))
-                else:
+                elif method == "saturating_sub":
                     val = max(lo, min(hi, val - arg_val))
+                else:
+                    val = max(lo, min(hi, val * arg_val))
             else:
                 raise ValueError  # unsupported method
         return val, ty

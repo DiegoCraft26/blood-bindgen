@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `check` evaluates typed integer `.saturating_mul()` and `.wrapping_neg()` calls in constant expressions (by @j-w-i).
 - `check` evaluates multi-line `const` expressions, C `static const` scalar constants, byte-string array constants
   (`b"..."`), and `.to_<int>()` / `.to_<float>()` constant conversions.
 - `check` evaluates top-level constant `if <cond> { <then> } else { <else> }` expressions (including `else if` chains
