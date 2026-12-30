@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- The GitHub Action stdout log now labels unchecked entries matched by `--allow-unchecked` as `not checked (allowed)`
+  (by @j-w-i).
+- `check` evaluates typed integer `.saturating_mul()` and `.wrapping_neg()` calls in constant expressions (by @j-w-i).
+- `check` evaluates `.min()` and `.max()` on floating-point constants (by @j-w-i).
+- `check` adds `--format markdown` to render Markdown summary, incorrect, and unchecked tables for PR comments and CI
+  reports (by @j-w-i).
+- `check` evaluates `.round()`, `.trunc()`, and `.sqrt()` on floating-point constants (by @j-w-i).
+- `check` adds `-q` / `--quiet` to omit non-error lines and the trailing summary in `--format text` mode (by @j-w-i).
 - `check` evaluates `.popcount()` on unsigned typed integer constants while preserving the receiver type (by @j-w-i).
 - `check` evaluates multi-line `const` expressions, C `static const` scalar constants, byte-string array constants
   (`b"..."`), and `.to_<int>()` / `.to_<float>()` constant conversions.
