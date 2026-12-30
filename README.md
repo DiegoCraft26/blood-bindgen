@@ -52,8 +52,11 @@ extern service Stats {
 }
 ```
 
-In published bindings, `check` found [a missing argument](https://github.com/sankity/sherpa-onnx-blood/pull/1) that
-crashed the program.
+In published bindings, `check` found and got fixed
+[pointer mistakes in sudu](https://github.com/Bernardxu123/sudu/pull/2)
+([#4](https://github.com/Bernardxu123/sudu/pull/4), [#5](https://github.com/Bernardxu123/sudu/issues/5)),
+[a packed argument mismatch in bloodmagic](https://github.com/voidfab/bloodmagic/pull/4), and
+[a missing length argument in sherpa-onnx-blood](https://github.com/sankity/sherpa-onnx-blood/pull/1).
 
 It works on 62 libraries, among them SQLite, curl, OpenSSL, SDL and Vulkan: [15,384 functions](#tested).
 
