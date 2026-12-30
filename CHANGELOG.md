@@ -19,6 +19,7 @@
 - `check` evaluates typed integer `.wrapping_add()`, `.wrapping_sub()`, `.wrapping_mul()`, `.saturating_add()`,
   `.saturating_sub()`, and `.abs()` calls in constant expressions (by @j-w-i).
 - `check` evaluates `%` in floating-point constants, keeping the sign of the dividend (by @mmelika).
+- `generate` drops Doxygen `@license` and `@name` metadata lines while keeping them in code examples (#241).
 - `generate` drops Doxygen `@include`, `@snippet`, and `@test` metadata lines (by @drex11137-bot).
 - `generate` leaves Doxygen `@image` lines and `@dot` diagrams out of docs, except in code examples (by @mmelika).
 - `check` evaluates `==` and `!=` between boolean constants. An unsupported operand of `&&` or `||` now leaves the
