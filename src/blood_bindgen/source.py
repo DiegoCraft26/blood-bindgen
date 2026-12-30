@@ -914,7 +914,7 @@ def _eval_bool_expr(text: str) -> int | None:
 
 
 def _eval_float_expr_typed(text: str) -> tuple[float, str | None] | None:
-    """Safely evaluate float arithmetic (`+`, `-`, `*`, `/`, `%`, `.abs()`, `.floor()`, `.ceil()`) and suffix."""
+    """Safely evaluate float arithmetic, const methods (`.abs`/`.floor`/`.ceil`/`.min`/`.max`), and suffix."""
     pos, n = 0, len(text)
     toks: list[tuple[str, float | str | None]] = []
     saw_float = False
@@ -929,8 +929,7 @@ def _eval_float_expr_typed(text: str) -> tuple[float, str | None] | None:
             pos += 1
             continue
         if ch == ".":
-            # Only the zero-argument methods below; anything else stays unchecked.
-            m = re.match(r"\.(abs|floor|ceil)\s*\(\s*\)", text[pos:])
+            m = re.match(r"\.(abs|floor|ceil|min|max)\s*\(", text[pos:])
             if m is None:
                 return None
             toks.append(("METHOD", m[1]))
@@ -1029,7 +1028,17 @@ def _eval_float_expr_typed(text: str) -> tuple[float, str | None] | None:
         while peek() == "METHOD":
             name = toks[idx][1]
             idx += 1
-            val = narrow(float({"abs": abs, "floor": math.floor, "ceil": math.ceil}[name](val)))  # type: ignore[index]
+            if name in ("min", "max"):
+                rhs = parse_add()
+                if peek() != ")":
+                    raise ValueError
+                idx += 1
+                val = narrow(min(val, rhs) if name == "min" else max(val, rhs))
+            else:
+                if peek() != ")":
+                    raise ValueError
+                idx += 1
+                val = narrow(float({"abs": abs, "floor": math.floor, "ceil": math.ceil}[name](val)))  # type: ignore[index]
         return val
 
     try:

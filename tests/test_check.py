@@ -2336,6 +2336,32 @@ def test_float_method_constants(kind, expr, expected):
     assert constant.value == expected
 
 
+@pytest.mark.parametrize(
+    "kind, expr, expected",
+    [
+        ("f64", "1.0f64.min(2.0f64)", 1.0),
+        ("f64", "1.0f64.max(2.0f64)", 2.0),
+        ("f64", "2.5f64.min(-3.5f64)", -3.5),
+        ("f64", "(-2.5f64).max(-3.5f64)", -2.5),
+        ("f64", "-1.0f64.max(2.0f64)", -2.0),  # postfix binds tighter than unary minus
+        ("f64", "(-1.0f64).max(2.0f64)", 2.0),
+        ("f64", "1.0f64.min(2.0f64 + 3.0f64).max(0.5f64)", 1.0),  # expression arg and chaining
+        ("f64", "1.0f64.max(2.0f64.min(1.5f64))", 1.5),  # nested
+        ("f32", "1.0f32.min(2.0f32)", 1.0),
+        ("f32", "1.0f32.max(0.1f32)", 1.0),
+        ("f32", "0.1f32.min(0.2f32)", 0.10000000149011612),
+        ("f64", "1.0f64.min()", None),  # wrong arity
+        ("f64", "1.0f64.max(2.0f64, 3.0f64)", None),  # wrong arity
+        ("f64", "1.0f64.min(2.0f32)", None),  # mismatched suffixes
+        ("f32", "1.0f32.max(1e39f32)", None),  # overflows f32 to inf
+        ("f64", "1.0f64.min(1.0f64 / 0.0f64)", None),  # non-finite arg
+    ],
+)
+def test_float_min_max_constants(kind, expr, expected):
+    (constant,) = source.constants([f"const A: {kind} = {expr}\n"])
+    assert constant.value == expected
+
+
 def test_int_comparison_constants(tmp_path):
     (tmp_path / "x.h").write_text(
         "#define SAME 1\n"
