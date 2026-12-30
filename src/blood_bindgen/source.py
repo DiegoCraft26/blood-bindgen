@@ -890,9 +890,9 @@ def _eval_bool_expr(text: str) -> int | None:
 
 
 def _eval_float_expr_typed(text: str) -> tuple[float, str | None] | None:
-    """Safely evaluate float arithmetic (`+`, `-`, `*`, `/`, `%`, parens) and track any explicit suffix."""
+    """Safely evaluate float arithmetic (`+`, `-`, `*`, `/`, `%`, parens, `.abs()`/`.floor()`/`.ceil()`) and track any explicit suffix."""
     pos, n = 0, len(text)
-    toks: list[tuple[str, float | None]] = []
+    toks: list[tuple[str, float | str | None]] = []
     saw_float = False
     expr_suffix: str | None = None
     while pos < n:
@@ -903,6 +903,14 @@ def _eval_float_expr_typed(text: str) -> tuple[float, str | None] | None:
         if ch in "+-*/%()":
             toks.append((ch, None))
             pos += 1
+            continue
+        if ch == ".":
+            # Only the zero-argument methods below; anything else stays unchecked.
+            m = re.match(r"\.(abs|floor|ceil)\s*\(\s*\)", text[pos:])
+            if m is None:
+                return None
+            toks.append(("METHOD", m[1]))
+            pos += m.end()
             continue
         if m := NUMBER.match(text, pos):
             raw = m.group(0)
@@ -981,15 +989,24 @@ def _eval_float_expr_typed(text: str) -> tuple[float, str | None] | None:
         if t == "FLOAT":
             val = toks[idx][1]
             idx += 1
-            return narrow(val)  # type: ignore[arg-type]
+            return parse_methods(narrow(val))  # type: ignore[arg-type]
         if t == "(":
             idx += 1
             val = parse_add()
             if peek() != ")":
                 raise ValueError
             idx += 1
-            return val
+            return parse_methods(val)
         raise ValueError
+
+    def parse_methods(val: float) -> float:
+        # Postfix binds tighter than unary minus: -1.5f64.abs() is -(1.5f64.abs()).
+        nonlocal idx
+        while peek() == "METHOD":
+            name = toks[idx][1]
+            idx += 1
+            val = narrow(float({"abs": abs, "floor": math.floor, "ceil": math.ceil}[name](val)))  # type: ignore[index]
+        return val
 
     try:
         result = parse_add()

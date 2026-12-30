@@ -2313,6 +2313,28 @@ def test_float_remainder_constants(kind, expr, expected):
     assert constant.value == expected
 
 
+@pytest.mark.parametrize(
+    "kind, expr, expected",
+    [
+        ("f64", "(-1.5f64).abs()", 1.5),
+        ("f64", "1.9f64.floor()", 1.0),
+        ("f64", "1.1f64.ceil()", 2.0),
+        ("f64", "-1.9f64.ceil()", -1.0),
+        ("f64", "-1.5f64.abs()", -1.5),  # postfix binds tighter than unary minus
+        ("f64", "(-1.2f64).floor().abs()", 2.0),  # chaining
+        ("f32", "(-1.5f32).abs()", 1.5),
+        ("f64", "1.0 + 2.9f64.floor()", 3.0),
+        ("f64", "(1.0 + 2.9f64).floor()", 3.0),
+        ("f64", "1.5f64.abs(1)", None),  # wrong arity stays unchecked
+        ("f64", "1.5f64.sqrt()", None),  # unsupported method stays unchecked
+        ("f64", "1.5f64.abs", None),
+    ],
+)
+def test_float_method_constants(kind, expr, expected):
+    (constant,) = source.constants([f"const A: {kind} = {expr}\n"])
+    assert constant.value == expected
+
+
 def test_int_comparison_constants(tmp_path):
     (tmp_path / "x.h").write_text(
         "#define SAME 1\n"
