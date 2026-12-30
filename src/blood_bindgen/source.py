@@ -959,7 +959,7 @@ def _eval_float_expr_typed(text: str) -> tuple[float, str | None] | None:
             pos += 1
             continue
         if ch == ".":
-            m = re.match(r"\.(abs|floor|ceil|round|trunc|sqrt|min|max)\s*\(", text[pos:])
+            m = re.match(r"\.(abs|floor|ceil|round|trunc|sqrt|exp|exp2|ln|log2|log10|min|max)\s*\(", text[pos:])
             if m is None:
                 return None
             toks.append(("METHOD", m[1]))
@@ -1077,6 +1077,17 @@ def _eval_float_expr_typed(text: str) -> tuple[float, str | None] | None:
                     if val < 0.0:
                         raise ValueError
                     val = narrow(math.sqrt(val))
+                elif name in ("ln", "log2", "log10"):
+                    if val <= 0.0:
+                        raise ValueError
+                    log_fn = {"ln": math.log, "log2": math.log2, "log10": math.log10}[name]
+                    val = narrow(log_fn(val))
+                elif name in ("exp", "exp2"):
+                    exp_fn = math.exp if name == "exp" else math.exp2
+                    try:
+                        val = narrow(exp_fn(val))
+                    except OverflowError:
+                        raise ValueError from None
                 else:
                     fn = {
                         "abs": abs,

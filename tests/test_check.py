@@ -3102,3 +3102,65 @@ def test_check_unsigned_popcount(tmp_path):
         ["P_BAD"],
         ["P_SIGNED", "P_UNTYPED", "P_EXTRA_ARG", "P_WRONG_TY"],
     ), out
+
+
+@pytest.mark.parametrize(
+    "kind, expr, expected",
+    [
+        ("f64", "0.0f64.exp()", 1.0),
+        ("f32", "0.0f32.exp()", 1.0),
+        ("f64", "3.0f64.exp2()", 8.0),
+        ("f32", "4.0f32.exp2()", 16.0),
+        ("f64", "1.0f64.ln()", 0.0),
+        ("f32", "1.0f32.ln()", 0.0),
+        ("f64", "8.0f64.log2()", 3.0),
+        ("f32", "16.0f32.log2()", 4.0),
+        ("f64", "100.0f64.log10()", 2.0),
+        ("f32", "1000.0f32.log10()", 3.0),
+        ("f64", "3.0f64.exp2().log2()", 3.0),
+        ("f64", "0.0f64.exp().ln()", 0.0),
+        ("f64", "0.0f64.ln()", None),
+        ("f64", "(-1.0f64).ln()", None),
+        ("f64", "(-1.0f64).log2()", None),
+        ("f64", "0.0f64.log10()", None),
+        ("f64", "1000.0f64.exp()", None),
+        ("f32", "100.0f32.exp()", None),
+        ("f64", "2000.0f64.exp2()", None),
+        ("f32", "130.0f32.exp2()", None),
+        ("f64", "0.0f64.exp(1.0f64)", None),
+        ("f64", "8.0f64.log2(2.0f64)", None),
+    ],
+)
+def test_float_exp_and_log_values(kind, expr, expected):
+    (constant,) = source.constants([f"const A: {kind} = {expr};\n"])
+    assert constant.value == expected
+
+
+def test_check_float_exp_and_log(tmp_path):
+    (tmp_path / "exp.h").write_text(
+        "#define EXP0 1.0\n"
+        "#define EXP2_3 8.0\n"
+        "#define LN1 0.0\n"
+        "#define LOG2_8 3.0\n"
+        "#define LOG10_100 2.0\n"
+        "#define BAD 9.0\n"
+        "#define DOMAIN 0.0\n"
+        "#define OVER 1.0\n"
+    )
+    bindings = (
+        "const EXP0: f64 = 0.0f64.exp();\n"
+        "const EXP2_3: f64 = 3.0f64.exp2();\n"
+        "const LN1: f64 = 1.0f64.ln();\n"
+        "const LOG2_8: f64 = 8.0f64.log2();\n"
+        "const LOG10_100: f64 = 100.0f64.log10();\n"
+        "const BAD: f64 = 3.0f64.exp2();\n"
+        "const DOMAIN: f64 = 0.0f64.ln();\n"
+        "const OVER: f64 = 1000.0f64.exp();\n"
+    )
+    code, out = check(tmp_path, bindings, tmp_path / "exp.h")
+    assert (
+        code,
+        [e["constant"] for e in out["correct"]],
+        [e["constant"] for e in out["incorrect"]],
+        [e["constant"] for e in out["unchecked"]],
+    ) == (1, ["EXP0", "EXP2_3", "LN1", "LOG2_8", "LOG10_100"], ["BAD"], ["DOMAIN", "OVER"]), out
