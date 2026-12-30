@@ -1004,11 +1004,8 @@ def _eval_float_expr(text: str) -> float | None:
     return res[0] if res is not None else None
 
 
-def literal(tokens: list[str]) -> int | float | str | None:
-    text = "".join(tokens)
-    if text in ("true", "false"):
-        return int(text == "true")
-    expr_text = (
+def _join_expr_tokens(tokens: list[str]) -> str:
+    return (
         " ".join(tokens)
         .replace("< <", "<<")
         .replace("> >", ">>")
@@ -1019,6 +1016,92 @@ def literal(tokens: list[str]) -> int | float | str | None:
         .replace("& &", "&&")
         .replace("| |", "||")
     )
+
+
+def _match_brace_block(tokens: list[str], start: int) -> int | None:
+    """Return the index of the matching `}` for `tokens[start] == '{'`, or None."""
+    if start >= len(tokens) or tokens[start] != "{":
+        return None
+    depth = 0
+    for idx in range(start, len(tokens)):
+        if tokens[idx] == "{":
+            depth += 1
+        elif tokens[idx] == "}":
+            depth -= 1
+            if depth == 0:
+                return idx
+    return None
+
+
+def _parse_if_expr(tokens: list[str]) -> tuple[list[str], list[str], list[str]] | None:
+    """Parse a top-level `if <cond> { <then> } else { <else> }` (or `else if ...`) token list."""
+    if not tokens or tokens[0] != "if":
+        return None
+    depth = 0
+    then_open: int | None = None
+    for idx in range(1, len(tokens)):
+        tok = tokens[idx]
+        if tok in ("(", "["):
+            depth += 1
+        elif tok in (")", "]"):
+            depth -= 1
+            if depth < 0:
+                return None
+        elif tok == "{" and depth == 0:
+            then_open = idx
+            break
+    if then_open is None or depth != 0:
+        return None
+    cond_tokens = tokens[1:then_open]
+    if not cond_tokens:
+        return None
+    then_close = _match_brace_block(tokens, then_open)
+    if then_close is None:
+        return None
+    then_tokens = tokens[then_open + 1 : then_close]
+    if not then_tokens:
+        return None
+    else_idx = then_close + 1
+    if else_idx >= len(tokens) or tokens[else_idx] != "else":
+        return None
+    after_else = else_idx + 1
+    if after_else >= len(tokens):
+        return None
+    if tokens[after_else] == "{":
+        else_close = _match_brace_block(tokens, after_else)
+        if else_close is None or else_close != len(tokens) - 1:
+            return None
+        else_tokens = tokens[after_else + 1 : else_close]
+        if not else_tokens:
+            return None
+        return cond_tokens, then_tokens, else_tokens
+    if tokens[after_else] == "if":
+        else_tokens = tokens[after_else:]
+        if _parse_if_expr(else_tokens) is None:
+            return None
+        return cond_tokens, then_tokens, else_tokens
+    return None
+
+
+def _eval_if_expr(tokens: list[str]) -> int | float | str | None:
+    """Evaluate a top-level constant `if <cond> { <then> } else { <else> }` expression."""
+    parsed = _parse_if_expr(tokens)
+    if parsed is None:
+        return None
+    cond_tokens, then_tokens, else_tokens = parsed
+    cond = _eval_bool_expr(_join_expr_tokens(cond_tokens))
+    if cond is None:
+        return None
+    return literal(then_tokens if cond else else_tokens)
+
+
+def literal(tokens: list[str]) -> int | float | str | None:
+    if tokens and tokens[0] == "if":
+        return _eval_if_expr(tokens)
+    text = "".join(tokens)
+    if text in ("true", "false"):
+        return int(text == "true")
+    expr_text = _join_expr_tokens(tokens)
     if (bool_val := _eval_bool_expr(expr_text)) is not None:
         return bool_val
     if (value := _parse_number(tokens)) is not None:

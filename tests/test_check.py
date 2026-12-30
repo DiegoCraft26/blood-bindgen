@@ -2697,3 +2697,75 @@ def test_check_leading_and_trailing_zeros_constants(tmp_path):
         ["BAD"],
         ["UNTYPED_LZ", "UNTYPED_TZ", "UNSUPPORTED", "EXTRA_ARG"],
     ), out
+
+
+def test_check_const_if_else_expressions(tmp_path):
+    """Top-level constant if/else expressions are evaluated; missing else or unsupported conditions stay unchecked."""
+    (tmp_path / "cond.h").write_text(
+        "#define FLAG_T 1\n"
+        "#define FLAG_F 2\n"
+        "#define CMP_T 10\n"
+        "#define CMP_F 20\n"
+        "#define LOGIC 7\n"
+        "#define FLOAT_CMP 3\n"
+        "#define NESTED 42\n"
+        "#define ELSE_IF 30\n"
+        "#define EXPR_BRANCH 12\n"
+        "#define FLOAT_BRANCH 1.5\n"
+        "#define BOOL_BRANCH 1\n"
+        "#define REF_FLAG 1\n"
+        "#define REF_IF 99\n"
+        "#define WRONG 999\n"
+        "#define NO_ELSE 1\n"
+        "#define BAD_COND 1\n"
+        "#define BAD_BRANCH 1\n"
+        "#define TRAILING 3\n"
+        "#define ELSE_IF_NO_ELSE 1\n"
+    )
+    bindings = (
+        "const FLAG_T: i32 = if true { 1 } else { 2 }\n"
+        "const FLAG_F: i32 = if false { 1 } else { 2 }\n"
+        "const CMP_T: i32 = if 1i32 < 2i32 { 10 } else { 20 }\n"
+        "const CMP_F: i32 = if 2i32 < 1i32 { 10 } else { 20 }\n"
+        "const LOGIC: i32 = if !false && (1i32 == 1i32) { 7 } else { 8 }\n"
+        "const FLOAT_CMP: i32 = if 1.0f64 < 2.0f64 { 3 } else { 4 }\n"
+        "const NESTED: i32 = if true { if false { 1 } else { 42 } } else { 0 }\n"
+        "const ELSE_IF: i32 = if false { 10 } else if true { 30 } else { 40 }\n"
+        "const EXPR_BRANCH: i32 = if true { 4 * 3 } else { 0 }\n"
+        "const FLOAT_BRANCH: f64 = if true { 1.5 } else { 2.5 }\n"
+        "const BOOL_BRANCH: bool = if 1i32 < 2i32 { true } else { false }\n"
+        "const REF_FLAG: bool = true\n"
+        "const REF_IF: i32 = if REF_FLAG { 99 } else { 0 }\n"
+        "const WRONG: i32 = if true { 1 } else { 2 }\n"
+        "const NO_ELSE: i32 = if true { 1 }\n"
+        "const BAD_COND: i32 = if unknown_flag() { 1 } else { 2 }\n"
+        "const BAD_BRANCH: i32 = if true { unknown_val() } else { 2 }\n"
+        "const TRAILING: i32 = if true { 1 } else { 2 } + 2\n"
+        "const ELSE_IF_NO_ELSE: i32 = if true { 1 } else if false { 2 }\n"
+    )
+    code, out = check(tmp_path, bindings, tmp_path / "cond.h")
+    assert (
+        code,
+        [e["constant"] for e in out["correct"]],
+        [e["constant"] for e in out["incorrect"]],
+        [e["constant"] for e in out["unchecked"]],
+    ) == (
+        1,
+        [
+            "FLAG_T",
+            "FLAG_F",
+            "CMP_T",
+            "CMP_F",
+            "LOGIC",
+            "FLOAT_CMP",
+            "NESTED",
+            "ELSE_IF",
+            "EXPR_BRANCH",
+            "FLOAT_BRANCH",
+            "BOOL_BRANCH",
+            "REF_FLAG",
+            "REF_IF",
+        ],
+        ["WRONG"],
+        ["NO_ELSE", "BAD_COND", "BAD_BRANCH", "TRAILING", "ELSE_IF_NO_ELSE"],
+    ), out
