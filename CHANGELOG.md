@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `check` evaluates `.is_finite()`, `.is_infinite()`, and `.is_nan()` on floating-point constants (by @j-w-i).
 - The GitHub Action stdout log now labels unchecked entries matched by `--allow-unchecked` as `not checked (allowed)`
   (by @j-w-i).
 - `check` evaluates typed integer `.saturating_mul()` and `.wrapping_neg()` calls in constant expressions (by @j-w-i).

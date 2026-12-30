@@ -3102,3 +3102,51 @@ def test_check_unsigned_popcount(tmp_path):
         ["P_BAD"],
         ["P_SIGNED", "P_UNTYPED", "P_EXTRA_ARG", "P_WRONG_TY"],
     ), out
+
+
+def test_check_float_predicates(tmp_path):
+    """Floating-point .is_finite(), .is_infinite(), and .is_nan() const predicates evaluate cleanly."""
+    (tmp_path / "pred.h").write_text(
+        "#define FIN 1\n"
+        "#define FIN32 1\n"
+        "#define INF 1\n"
+        "#define NEG_INF 1\n"
+        "#define INF32 1\n"
+        "#define NAN_CHECK 1\n"
+        "#define NAN32 1\n"
+        "#define FIN_INF 0\n"
+        "#define NOT_FIN 1\n"
+        "#define COMPOUND 1\n"
+        "#define BAD 0\n"
+        "#define EXTRA_ARG 1\n"
+        "#define MISMATCH 1\n"
+        "#define UNSUP 1\n"
+    )
+    bindings = (
+        "const FIN: bool = 1.0f64.is_finite();\n"
+        "const FIN32: bool = 1.0f32.is_finite();\n"
+        "const INF: bool = (1.0f64 / 0.0f64).is_infinite();\n"
+        "const NEG_INF: bool = (-1.0f64 / 0.0f64).is_infinite();\n"
+        "const INF32: bool = (3.4e38f32 * 2.0f32).is_infinite();\n"
+        "const NAN_CHECK: bool = (0.0f64 / 0.0f64).is_nan();\n"
+        "const NAN32: bool = (0.0f32 / 0.0f32).is_nan();\n"
+        "const FIN_INF: bool = (1.0f64 / 0.0f64).is_finite();\n"
+        "const NOT_FIN: bool = !(1.0f64 / 0.0f64).is_finite();\n"
+        "const COMPOUND: bool = 1.0f64.is_finite() && !(0.0f64 / 0.0f64).is_finite();\n"
+        "const BAD: bool = 1.0f64.is_finite();\n"
+        "const EXTRA_ARG: bool = 1.0f64.is_finite(1);\n"
+        "const MISMATCH: bool = (1.0f64 + 1.0f32).is_finite();\n"
+        "const UNSUP: bool = 1.0f64.is_normal();\n"
+    )
+    code, out = check(tmp_path, bindings, tmp_path / "pred.h")
+    assert (
+        code,
+        [e["constant"] for e in out["correct"]],
+        [e["constant"] for e in out["incorrect"]],
+        [e["constant"] for e in out["unchecked"]],
+    ) == (
+        1,
+        ["FIN", "FIN32", "INF", "NEG_INF", "INF32", "NAN_CHECK", "NAN32", "FIN_INF", "NOT_FIN", "COMPOUND"],
+        ["BAD"],
+        ["EXTRA_ARG", "MISMATCH", "UNSUP"],
+    ), out
