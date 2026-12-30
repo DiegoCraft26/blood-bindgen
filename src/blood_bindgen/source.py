@@ -914,7 +914,7 @@ def _eval_bool_expr(text: str) -> int | None:
 
 
 def _eval_float_expr_typed(text: str) -> tuple[float, str | None] | None:
-    """Safely evaluate float arithmetic (`+`, `-`, `*`, `/`, `%`, `.abs()`, `.floor()`, `.ceil()`) and suffix."""
+    """Safely evaluate float arithmetic, const methods (abs/floor/ceil/round/trunc/sqrt), and suffix."""
     pos, n = 0, len(text)
     toks: list[tuple[str, float | str | None]] = []
     saw_float = False
@@ -930,7 +930,7 @@ def _eval_float_expr_typed(text: str) -> tuple[float, str | None] | None:
             continue
         if ch == ".":
             # Only the zero-argument methods below; anything else stays unchecked.
-            m = re.match(r"\.(abs|floor|ceil)\s*\(\s*\)", text[pos:])
+            m = re.match(r"\.(abs|floor|ceil|round|trunc|sqrt)\s*\(\s*\)", text[pos:])
             if m is None:
                 return None
             toks.append(("METHOD", m[1]))
@@ -1023,13 +1023,30 @@ def _eval_float_expr_typed(text: str) -> tuple[float, str | None] | None:
             return parse_methods(val)
         raise ValueError
 
+    def round_half_away(val: float) -> float:
+        mag = abs(val)
+        whole = math.trunc(mag)
+        return math.copysign(float(whole + (1 if mag - whole >= 0.5 else 0)), val)
+
     def parse_methods(val: float) -> float:
         # Postfix binds tighter than unary minus: -1.5f64.abs() is -(1.5f64.abs()).
         nonlocal idx
         while peek() == "METHOD":
             name = toks[idx][1]
             idx += 1
-            val = narrow(float({"abs": abs, "floor": math.floor, "ceil": math.ceil}[name](val)))  # type: ignore[index]
+            if name == "sqrt":
+                if val < 0.0:
+                    raise ValueError
+                val = narrow(math.sqrt(val))
+            else:
+                fn = {
+                    "abs": abs,
+                    "floor": math.floor,
+                    "ceil": math.ceil,
+                    "round": round_half_away,
+                    "trunc": math.trunc,
+                }[name]  # type: ignore[index]
+                val = narrow(float(fn(val)))
         return val
 
     try:

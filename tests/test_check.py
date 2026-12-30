@@ -2327,8 +2327,25 @@ def test_float_remainder_constants(kind, expr, expected):
         ("f64", "1.0 + 2.9f64.floor()", 3.0),
         ("f64", "(1.0 + 2.9f64).floor()", 3.0),
         ("f64", "1.5f64.abs(1)", None),  # wrong arity stays unchecked
-        ("f64", "1.5f64.sqrt()", None),  # unsupported method stays unchecked
+        ("f64", "1.5f64.sin()", None),  # unsupported method stays unchecked
         ("f64", "1.5f64.abs", None),
+        ("f64", "1.5f64.round()", 2.0),
+        ("f64", "2.5f64.round()", 3.0),  # half away from zero (not banker's rounding)
+        ("f64", "(-1.5f64).round()", -2.0),
+        ("f64", "(-2.5f64).round()", -3.0),
+        ("f64", "0.49999999999999994f64.round()", 0.0),
+        ("f64", "1.9f64.trunc()", 1.0),
+        ("f64", "(-1.9f64).trunc()", -1.0),
+        ("f64", "4.0f64.sqrt()", 2.0),
+        ("f64", "0.0f64.sqrt()", 0.0),
+        ("f64", "-4.0f64.sqrt()", -2.0),  # postfix binds tighter than unary minus
+        ("f64", "(-4.0f64).sqrt()", None),  # negative sqrt is NaN -> unchecked
+        ("f32", "2.0f32.sqrt()", 1.4142135381698608),  # f32 narrowing
+        ("f64", "(-2.5f64).round().abs().sqrt().trunc()", 1.0),  # chaining
+        ("f64", "1.5f64.round(1)", None),  # wrong arity
+        ("f64", "1.5f64.trunc(1)", None),
+        ("f64", "4.0f64.sqrt(2)", None),
+        ("f64", "4.0f64.sqrt", None),  # missing parentheses
     ],
 )
 def test_float_method_constants(kind, expr, expected):
