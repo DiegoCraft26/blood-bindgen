@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `check` adds repeatable `--only GLOB` and `--exclude GLOB` filters (exclude overrides only) so a run can be
+  scoped to matching declarations, with a stderr warning for patterns that match nothing (by @shubham17290).
 - `check` compares `std.f32.from_bits` and `std.f64.from_bits` constants with decimal bit patterns, including digit
   separators (by @SatyaA27).
 - `check` evaluates `.leading_zeros()` and `.trailing_zeros()` on typed integer constant expressions (by @j-w-i).
