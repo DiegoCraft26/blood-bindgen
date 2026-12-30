@@ -420,7 +420,27 @@ def without_diagrams(lines: list[str]) -> list[str]:
 
 def translated(lines: list[str]) -> list[str]:
     """Lines of text, with the Doxygen commands that we know in Markdown."""
-    lines = without_diagrams(line_breaks(public(lines)[0]))
+    out: list[str] = []
+    prose: list[str] = []
+    fence = None
+    for line in public(lines)[0]:
+        if fence:
+            out.append(line)
+            if line.lstrip().startswith(fence):
+                fence = None
+        elif match := re.match(MARKDOWN_FENCE, line):
+            out.extend(translated_prose(prose))
+            prose = []
+            fence = match["fence"]
+            out.append(line)
+        else:
+            prose.append(line)
+    return out + translated_prose(prose)
+
+
+def translated_prose(lines: list[str]) -> list[str]:
+    """Translate Doxygen commands outside literal Markdown blocks."""
+    lines = without_diagrams(line_breaks(lines))
     out: list[str] = []
     # A Doxygen command after some text starts a line of its own, so the
     # translations below see it as they see one at the start of a line.
@@ -450,7 +470,7 @@ def translated(lines: list[str]) -> list[str]:
     for line in split:
         # Doxygen grouping/wrapper/metadata markers that carry no user-facing documentation.
         if re.match(
-            r"\s*[@\\](?:ingroup|cond|endcond|parblock|endparblock|relates|memberof|overload|anchor|headerfile|copydoc|cite|example|include|snippet|test)\b",
+            r"\s*[@\\](?:ingroup|cond|endcond|parblock|endparblock|relates|memberof|overload|anchor|headerfile|license|name|copydoc|cite|example|include|snippet|test)\b",
             line,
         ):
             continue
