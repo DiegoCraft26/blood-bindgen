@@ -108,7 +108,8 @@ def main():
         elif not entry.get("allowed") and warn_on_unchecked:
             print(annotation("warning", entry, f"{name(entry)}: {entry['why']}"))
         else:
-            print(f"not checked: {name(entry)} ({entry['file']}:{entry['line']}): {entry['why']}")
+            label = "not checked (allowed)" if entry.get("allowed") else "not checked"
+            print(f"{label}: {name(entry)} ({entry['file']}:{entry['line']}): {entry['why']}")
     write_summary(out)
     print(", ".join(f"{len(out[k])} {k}" for k in ("correct", "incorrect", "unchecked")))
     sys.exit(r.returncode)

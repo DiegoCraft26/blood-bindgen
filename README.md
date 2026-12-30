@@ -127,7 +127,7 @@ blood-bindgen generate HEADER --name NAME [-o DIR | --dry-run] [--lib LIB] [--al
 blood-bindgen verify DIR [--link] [-L DIR]
 blood-bindgen check HEADER BINDINGS... [--include HEADER] [-I DIR] [-D MACRO] [--struct BLOOD=C] [--only GLOB]
                     [--exclude GLOB] [--fail-on-unchecked] [--allow-unchecked GLOB] [--pkg-config NAME]
-                    [--std STD] [--format json|text]
+                    [--std STD] [--format json|text|markdown]
 ```
 
 - With `--fail-on-unchecked`, `check` exits with status 1 if it cannot verify a declaration. By default it lists
@@ -137,7 +137,8 @@ blood-bindgen check HEADER BINDINGS... [--include HEADER] [-I DIR] [-D MACRO] [-
   (repeatable) skips matching declarations, overriding `--only`. Filtering happens before `--allow-unchecked` and
   `--fail-on-unchecked` are evaluated, so a filtered-out incorrect declaration does not fail the check.
 - `--std c23` reads the header as that standard of its language.
-- `check --format text` prints one line per problem instead of JSON.
+- `check --format text` prints one line per problem instead of JSON; `--format markdown` renders Markdown summary and
+  problem tables for PR comments or CI reports.
 - `--lib` is the linker name, as in `-lz`. Only `verify --link` checks it: it links a small C program, and says which
   functions the installed library lacks. `-L` is the folder of the library, if the linker does not find it.
 - `--pkg-config gobject-2.0` adds the `-I`, `-D` and `--lib` that `pkg-config` gives, and `verify --link` uses its `-L`.
