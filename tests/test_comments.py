@@ -1171,3 +1171,17 @@ def test_each_command_has_one_meaning():
     items, lines = comments.by_command(comments.ITEMS), comments.by_command(comments.LINES)
     assert not items.keys() & lines.keys()
     assert not comments.DROPPED & comments.STARTS.keys()
+
+
+def test_html_br_line_breaks():
+    assert comments.translated(["first<br>second", "line<br/>two", "a<br />b"]) == [
+        "first",
+        "second",
+        "line",
+        "two",
+        "a",
+        "b",
+    ]
+    assert comments.translated(["keep `<br>` literal"]) == ["keep `<br>` literal"]
+    assert comments.translated(["```html", "a<br>b", "```"]) == ["```html", "a<br>b", "```"]
+    assert comments.clean(["@code", "a<br/>b", "@endcode"]) == "```c\na<br/>b\n```"

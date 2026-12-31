@@ -403,7 +403,7 @@ OTHER_N = "|".join(x[1:] for x in sorted([*DROPPED, *STARTS, "noexcept", "noretu
 LINE_BREAK = re.compile(
     # Nor in quotes: `"\n"` and `'\n'` are C literals. The `'` of `don't` and an escaped `\"` quote nothing.
     rf"""\\(?!n).|"(?:\\.|(?!{BLANK})[^"\\])*"|(?<![^\W_])'(?:\\.|(?!{BLANK})[^'\\])*'|{QUOTE}"""
-    rf"""|(?P<command>(?:\\|(?<!\w)@)n(?!(?:{OTHER_N})\b))""",
+    rf"""|(?P<command>(?:\\|(?<!\w)@)n(?!(?:{OTHER_N})\b)|<[bB][rR]\s*/?>)""",
     re.S,
 )
 
