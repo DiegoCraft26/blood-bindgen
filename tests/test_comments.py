@@ -1171,3 +1171,12 @@ def test_each_command_has_one_meaning():
     items, lines = comments.by_command(comments.ITEMS), comments.by_command(comments.LINES)
     assert not items.keys() & lines.keys()
     assert not comments.DROPPED & comments.STARTS.keys()
+
+
+def test_html_inline_code_tags():
+    assert comments.translated(["Returns <tt>0</tt> on success."]) == ["Returns `0` on success."]
+    assert comments.translated(["Use <code>foo()</code> and <c>bar</c>."]) == ["Use `foo()` and `bar`."]
+    assert comments.translated(["Unmatched <tt>foo and <tt>bar</code>."]) == ["Unmatched <tt>foo and <tt>bar</code>."]
+    assert comments.translated(["keep `<tt>0</tt>` literal"]) == ["keep `<tt>0</tt>` literal"]
+    assert comments.translated(["```html", "<code>x</code>", "```"]) == ["```html", "<code>x</code>", "```"]
+    assert comments.clean(["@code", "<tt>x</tt>", "@endcode"]) == "```c\n<tt>x</tt>\n```"
