@@ -1171,3 +1171,11 @@ def test_each_command_has_one_meaning():
     items, lines = comments.by_command(comments.ITEMS), comments.by_command(comments.LINES)
     assert not items.keys() & lines.keys()
     assert not comments.DROPPED & comments.STARTS.keys()
+
+
+def test_doxygen_percent_and_hash_escapes():
+    assert comments.translated([r"returns \%Foo and \#define"]) == ["returns %Foo and #define"]
+    assert comments.translated([r"keep `\%Foo` and `\#define`"]) == [r"keep `\%Foo` and `\#define`"]
+    assert comments.translated(["```c", r"\%Foo \#define", "```"]) == ["```c", r"\%Foo \#define", "```"]
+    assert comments.clean(["@code", r"\%Foo \#define", "@endcode"]) == "```c\n\\%Foo \\#define\n```"
+    assert comments.translated([r"keep @@internal and \%Bar"]) == ["keep @@internal and %Bar"]
