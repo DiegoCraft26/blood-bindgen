@@ -59,6 +59,7 @@ library
 line 2: mismatched tag
 """
 EXPECTED = {
+    "bz2": ("bzlib.h", "roundtrip: bzip2 roundtrip works\n"),
     "cairo": ("cairo/cairo.h", FACE),
     "cjson": ("cjson/cJSON.h", '{"name":"blood","version":1,"scores":[10,20]}\n'),
     "curl": ("curl/curl.h", "hello from the server\n"),
@@ -108,4 +109,9 @@ def test_example(name, url, tmp_path):
     r = subprocess.run(
         ["blood", "run", "app.main", "--db", tmp_path / ".store", *args], cwd=tmp_path, capture_output=True, text=True
     )
-    assert (r.returncode, r.stdout) == (0, expected), r.stdout + r.stderr
+    if name == "bz2":
+        first, _, rest = r.stdout.partition("\n")
+        assert r.returncode == 0 and first.startswith("compressed bytes: "), r.stdout + r.stderr
+        assert rest == expected, r.stdout + r.stderr
+    else:
+        assert (r.returncode, r.stdout) == (0, expected), r.stdout + r.stderr

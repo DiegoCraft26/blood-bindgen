@@ -1,0 +1,55 @@
+/// Compresses a fixed string with bzip2 and decompresses it again.
+/// Bindings: `blood-bindgen generate /usr/include/bzlib.h --name bz2 --lib bz2 -o bz2`
+namespace app
+
+/// Prints one byte of the recovered text. Only the characters of the fixed string are known.
+fn put_byte(b: i8) needs { std.sys.Stdio } fails { std.sys.IoError } {
+    match b {
+        32 => std.sys.Stdio.write_out(" ")?,
+        50 => std.sys.Stdio.write_out("2")?,
+        98 => std.sys.Stdio.write_out("b")?,
+        100 => std.sys.Stdio.write_out("d")?,
+        105 => std.sys.Stdio.write_out("i")?,
+        107 => std.sys.Stdio.write_out("k")?,
+        110 => std.sys.Stdio.write_out("n")?,
+        111 => std.sys.Stdio.write_out("o")?,
+        112 => std.sys.Stdio.write_out("p")?,
+        114 => std.sys.Stdio.write_out("r")?,
+        115 => std.sys.Stdio.write_out("s")?,
+        116 => std.sys.Stdio.write_out("t")?,
+        117 => std.sys.Stdio.write_out("u")?,
+        119 => std.sys.Stdio.write_out("w")?,
+        122 => std.sys.Stdio.write_out("z")?,
+        _ => std.sys.Stdio.write_out("")?,
+    }
+}
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    provide { bz2.C } {
+        let source: [i8; 21] = [
+            98, 122, 105, 112, 50, 32, 114, 111, 117, 110, 100, 116,
+            114, 105, 112, 32, 119, 111, 114, 107, 115
+        ]
+        let source_len: u32 = 21
+        let dest: [i8; 128] = [0; 128]
+        let dest_len: [u32; 1] = [128]
+        let rc = bz2.C.BZ2_bzBuffToBuffCompress(mut dest, mut dest_len, mut source, source_len, 1, 0, 0)
+        assert rc == 0
+        std.sys.Stdio.write_out("compressed bytes: ${dest_len[0]}\n")?
+
+        let recovered: [i8; 128] = [0; 128]
+        let recovered_len: [u32; 1] = [128]
+        let rc2 = bz2.C.BZ2_bzBuffToBuffDecompress(mut recovered, mut recovered_len, mut dest, dest_len[0], 0, 0)
+        assert rc2 == 0
+        assert recovered_len[0] == source_len
+
+        std.sys.Stdio.write_out("roundtrip: ")?
+        let i: u64 = 0
+        let n = recovered_len[0].to_u64()
+        while i < n {
+            put_byte(recovered[i])?
+            i += 1
+        }
+        std.sys.Stdio.write_out("\n")?
+    }
+}
