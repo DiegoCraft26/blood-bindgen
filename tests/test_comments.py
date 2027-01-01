@@ -1287,3 +1287,14 @@ def test_html_lists_with_optional_end_tags():
 )
 def test_html_emphasis(source, expected):
     assert doxygen.clean(source.split("\n")) == expected
+
+
+def test_raisewarning_dropped():
+    assert doxygen.translated(["Reads the file.", "", "@raisewarning The text of a warning."]) == [
+        "Reads the file.",
+        "",
+    ]
+    literal = "@raisewarning keep me"
+    assert doxygen.translated([f"`{literal}`"]) == [f"`{literal}`"]
+    assert doxygen.clean(["@code", literal, "@endcode"]) == f"```c\n{literal}\n```"
+    assert doxygen.translated(["```text", literal, "```"]) == ["```text", literal, "```"]
