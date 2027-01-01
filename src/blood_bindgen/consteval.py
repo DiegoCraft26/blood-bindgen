@@ -294,11 +294,13 @@ class Parser:
         """After its `{`: some `let`, and a value."""
         lets = []
         while self.t.accept("let"):
-            name, kind = self.t.take(), self.t.take() if self.t.accept(":") else ""
-            fields = None
-            if self.t.peek() == "{":
-                self.t.take()
-                fields = [x.removeprefix("r#") for x in self.listed("}", self.t.take)[0]]
+            name, kind, fields = "", "", None
+            if self.t.accept("("):
+                fields = [x.removeprefix("r#") for x in self.listed(")", self.t.take)[0]]
+            else:
+                name, kind = self.t.take(), self.t.take() if self.t.accept(":") else ""
+                if self.t.accept("{"):
+                    fields = [x.removeprefix("r#") for x in self.listed("}", self.t.take)[0]]
             self.expect("=")
             lets.append((name, kind, fields, self.expression()))
             if not self.t.accept(";") and "\n" not in self.t.gap(self.t.at):
@@ -707,6 +709,11 @@ class Evaluator:
                 continue
             if fields is None:
                 names[name] = found
+                continue
+            if not name:
+                if found.type.name != "()" or len(fields) != len(found.data):
+                    raise Unknown
+                names.update(zip(fields, found.data, strict=True))
                 continue
             struct = self.scope.find(self.scope.structs, name)
             if not struct or struct[0] != found.type or not isinstance(found.data, dict):

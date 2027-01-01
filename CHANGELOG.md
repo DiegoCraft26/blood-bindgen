@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `blood-bindgen check` now computes constants that destructure a tuple with `let`.
 - Constants that match a struct pattern now get their value instead of staying unchecked.
 - Struct update literals such as `P { x: 5i32, ..B }` are now evaluated, so constants that use them can be checked.
 - `blood-bindgen check` now computes constants that destructure a struct with `let` instead of leaving them unchecked.

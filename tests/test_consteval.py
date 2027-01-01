@@ -34,6 +34,7 @@ VALUES = [
     ("i32", "match LOW { -5 => 1, _ => 2 }", 1),
     ("i32", "match KIND { Shape.Dot => 1, Shape.Line => 2 }", 2),
     ("i32", "AT.x + ROW[1].to_i32()", 3),
+    ("i32", "{ let (a, b) = (1i32, 2i32); a + b }", 3),
     ("i32", "(1i32, (2i32, 3i32)).1.0", 2),
     ("i32", "[[1i32, 2i32], [3i32, 4i32]][1][0]", 3),
     ("bool", "ROW == ROW", True),
@@ -452,3 +453,11 @@ def test_a_struct_pattern_does_not_change_the_type_of_another_arm():
     text = "struct P { x: i32 }\nconst Q: P = P { x: 0i32 }\n"
     expr = "{ let x = 1i64; let y = match (P { x: 4i32 }) { Q => x, P { x } => 1 }; (y << 31) < 0 }"
     assert values(text + f"const X: bool = {expr}\n")["X"] == 0
+
+
+def test_check_computes_a_tuple_destructured_by_let(tmp_path):
+    (tmp_path / "m.blood").write_text("const X: i32 = { let (a, b) = (1i32, 2i32); a + b }\n")
+    (tmp_path / "m.h").write_text("#define X 3\n")
+    out = check(str(tmp_path / "m.h"), [str(tmp_path / "m.blood")], [], [], [], [])
+    assert [e["constant"] for e in out["correct"]] == ["X"], out
+    assert out["unchecked"] == [], out
