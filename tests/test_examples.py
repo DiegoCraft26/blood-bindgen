@@ -72,6 +72,10 @@ EXPECTED = {
 }
 
 
+def test_every_example_has_its_output():
+    assert set(EXPECTED) == {p.name for p in EXAMPLES.iterdir()}
+
+
 @pytest.fixture
 def url(tmp_path):
     (tmp_path / "hello.txt").write_text("hello from the server\n")

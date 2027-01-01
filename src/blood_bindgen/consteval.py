@@ -250,6 +250,8 @@ class Parser:
             return self.condition()
         if token == "match":
             return self.match()
+        if token == "loop":
+            return self.loop()
         if token in ("true", "false"):
             return "known", Value(BOOL, token == "true")
         if token == "b" and quoted(self.t.peek()) is not None and self.glued(self.t.at):
@@ -308,6 +310,14 @@ class Parser:
         final = self.expression()
         self.expect("}")
         return "block", lets, final
+
+    def loop(self) -> tuple:
+        self.expect("{")
+        self.expect("break")
+        value = self.expression()
+        self.t.accept(";")
+        self.expect("}")
+        return "loop", value
 
     def condition(self) -> tuple:
         test = self.inside(self.expression, header=True)
@@ -722,6 +732,9 @@ class Evaluator:
                 raise Unknown
             names.update((f, found.data[f]) for f in fields)
         return self.within(names, final, want)
+
+    def on_loop(self, value, want):
+        return self.value(value, want)
 
     def on_if(self, test, then, other, want):
         return self.branch(*((then, other) if self.value(test, BOOL).data else (other, then)), want=want)

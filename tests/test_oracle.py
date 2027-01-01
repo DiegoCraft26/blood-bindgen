@@ -92,6 +92,7 @@ const X: bool = (0.0f64 / 0.0) != 0.0f64  // true
 const X: i32 = if 1i32 > 2 { 1 } else if true { 2 } else { 3 }  // 2
 const X: i32 = (if false { 1 } else { 2 }) + 3  // 5
 const X: i32 = 1 + if false { 1 } else { 2 } * 3  // 7
+const X: i32 = loop { break 7i32; };  // 7
 const X: i32 = match 5i32 { 1i32 | 5i32 => 7, _ => 2 }  // 7
 const X: i32 = match -5i32 { 5i32 => 1, -5i32 => 3, _ => 2 }  // 3
 const X: i32 = match 2i32 > 1 { true => 10, false => 20 }  // 10

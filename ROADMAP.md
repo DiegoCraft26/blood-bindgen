@@ -23,9 +23,19 @@ Focused on making `blood-bindgen check` and `generate` reliable enough for Blood
 
 ## Next
 
-- Broader `check` accuracy on real-world Blood shims (fewer false `unchecked` entries across C/C++/Obj-C headers).
-- Additional real-world library tests and `examples/` covering callback-heavy C libraries.
-- Keep `blood-bindgen` aligned with new Blood compiler releases (`0.0.25+`).
+Measured by running `generate` and `verify` on 1,524 system headers (January 2027): the 982 that generate all pass
+`verify`, so the work is in what is left out and in how easy the tool is to start with.
+
+1. **Examples.** A program in `examples/` for each library of `tests/libraries.txt` that can run on the CI: 10 exist,
+   about 35 are open work. It is the fastest way for a new user to see the library that they need.
+2. **Errors that help.** 432 headers do not parse, almost all for a missing include or folder. The `fix` field should
+   name the right one.
+3. **Coverage.** Most of what is left out are function-like macros, `static inline` functions without `--wrap` and
+   global variables. Take them where a translation is certain, never by guessing: by-value bit-field structs through a
+   wrapper, zero-length array fields, macros that only call one function.
+4. **Real projects.** Objective-C bindings are the largest part that `check` does not compare in public Blood code.
+
+Each item becomes an issue with a case that was run; ten are open at a time.
 
 ## Ecosystem adoption
 
