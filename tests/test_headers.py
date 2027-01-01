@@ -156,3 +156,19 @@ def test_result_nonnull_doc_lines(tmp_path):
     assert "result is never null" not in lines[inner - 1]
     grouped = next(i for i, line in enumerate(lines) if "fn g(" in line)
     assert "result is never null" not in lines[grouped - 1]
+
+
+def test_implicit_int_is_skipped_with_its_location(tmp_path):
+    header = tmp_path / "implicit.h"
+    header.write_text(
+        "#include <stdint.h>\nint32_t add(int32_t a, int32_t b);\n\nextern count; int32_t get_count(void);\n"
+    )
+    code, out, _ = cli("generate", header, "--name", "case", "-o", tmp_path)
+    assert code == 0, out
+    report = json.loads((tmp_path / "report.json").read_text())
+    assert [s for s in report["skipped"] if s["name"] == "count"] == [
+        {"name": "count", "kind": "variable", "why": "implicit int", "file": str(header), "line": 4}
+    ]
+    text = (tmp_path / "src/bindings.blood").read_text()
+    assert 'fn add(a: i32, b: i32) -> i32 = "add"' in text
+    assert 'fn get_count() -> i32 = "get_count"' in text

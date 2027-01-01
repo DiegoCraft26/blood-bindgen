@@ -236,6 +236,7 @@ class Reader:
         if std:  # the standard of its language, such as `c++20`
             self.cflags.append(f"-std={std}")  # the C that evaluates constants reads it too
         self.lib = Library()
+        self.implicit: set[tuple[str, int, int]] = set()  # file, line and column of each implicit int
         suffix = os.path.splitext(self.header)[1]
         self.language = LANGUAGES.get(suffix) or LANGUAGES.get(suffix.lower(), "c")  # `.C` is C++, and `.c` is C
         try:
@@ -308,7 +309,11 @@ class Reader:
                 return self.parse(())
             except Failure:
                 pass  # the errors without them are easier to read
-        bad = [str(d) for d in errors]
+        implicit = [d for d in errors if "defaults to 'int'" in str(d)]
+        self.implicit |= {
+            (d.location.file.name, d.location.line, d.location.column) for d in implicit if d.location.file
+        }
+        bad = [str(d) for d in errors if d not in implicit]
         if bad:
             text = "\n".join(bad)
             if re.search(r"type name '(namespace|class|template|using)'|error: '\w+' file not found", text):
@@ -789,6 +794,7 @@ class Reader:
     def read(self, docs: bool = True) -> Library:
         if self.language != "c":
             raise Failure("not a C header", "only `check` reads C++ and Objective-C", [self.header])
+        self.cflags += ["-Wno-implicit-int"] if self.implicit else []
         lib = self.lib
         self.seen, macros, variables = {}, {}, []
         for c in self.top:
@@ -797,6 +803,8 @@ class Reader:
             if not name or "(" in name or not self.allowed(c) or (name in self.seen and not tag):
                 continue
             try:
+                if c.location.file and (c.location.file.name, c.location.line, c.location.column) in self.implicit:
+                    raise Skip("implicit int")
                 if c.kind == K.FUNCTION_DECL:
                     self.seen[name] = c
                     symbol, static = self.symbols[name], c.storage_class == cindex.StorageClass.STATIC
