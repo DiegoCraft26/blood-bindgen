@@ -174,8 +174,18 @@ def test_implicit_int_is_skipped_with_its_location(tmp_path):
     assert 'fn get_count() -> i32 = "get_count"' in text
 
 
+def test_alias_function_keeps_target_docs(tmp_path):
+    header = tmp_path / "alias_doc.h"
+    header.write_text("#include <stdint.h>\n/** Doubles x. */\nint32_t twice(int32_t x);\n#define twice_alias twice\n")
+    code, out, _ = cli("generate", header, "--name", "case", "-o", tmp_path)
+    assert code == 0, out
+    lines = (tmp_path / "src/bindings.blood").read_text().splitlines()
+    at = lines.index('    fn twice_alias(x: i32) -> i32 = "twice"')
+    assert lines[at - 2 : at] == ["    /// Doubles x.", "    /// This is another name for twice."]
+
+
 def test_alias_of_a_wrapped_static_inline_function(tmp_path):
-    """--wrap binds the macro alias to the wrapper symbol of the function it names."""
+    """--wrap binds a macro alias to the wrapper symbol of the function it names."""
     header = tmp_path / "alias.h"
     header.write_text(
         "#include <stdint.h>\nstatic inline int32_t add1(int32_t x) { return x + 1; }\n#define add_one add1\n"
@@ -185,5 +195,7 @@ def test_alias_of_a_wrapped_static_inline_function(tmp_path):
     text = (tmp_path / "src/bindings.blood").read_text()
     assert '    fn add1(x: i32) -> i32 = "case_wrap_add1"' in text
     assert '    fn add_one(x: i32) -> i32 = "case_wrap_add1"' in text
+    wrappers = (tmp_path / "native/wrappers.c").read_text()
+    assert wrappers.count("case_wrap_add1(") == 1
     report = json.loads((tmp_path / "report.json").read_text())
     assert [s for s in report["skipped"] if s["name"] == "add_one"] == []

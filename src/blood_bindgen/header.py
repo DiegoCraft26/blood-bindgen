@@ -89,6 +89,24 @@ def balanced(name: str, definitions: dict, known: dict) -> bool:
     return not known[name]
 
 
+def wrapper_target(macro) -> tuple[str, int] | None:
+    """The function and its number of parameters, if a function-like macro only calls it with its own."""
+    tokens = body(macro)
+    if tokens[:1] != ["("] or ")" not in tokens:
+        return None
+    close = tokens.index(")")
+    params, rest = tokens[1:close], tokens[close + 1 :]
+    name = r"[A-Za-z_]\w*"
+    if (params and len(params) % 2 == 0) or any(t != "," for t in params[1::2]):
+        return None
+    if len(rest) < 3 or rest[1] != "(" or rest[-1] != ")" or rest[2:-1] != params:
+        return None
+    names = params[::2]
+    if len(set(names)) != len(names) or not all(re.fullmatch(name, p) for p in names):
+        return None
+    return (rest[0], len(names)) if re.fullmatch(name, rest[0]) else None
+
+
 # Files that `check` reads as another language than C, for their `extern "C"` functions.
 LANGUAGES = {x: "c++" for x in (".C", ".c++", ".cpp", ".cc", ".cxx", ".hpp", ".hh", ".hxx")}
 LANGUAGES |= {".mm": "objective-c++", ".m": "objective-c"}
@@ -261,6 +279,7 @@ class Reader:
         self.aliases: set[str] = set()  # every typedef name
         self.macros: dict = {}  # name -> its last definition
         self.parameter_notes: dict[str, list[str]] = {}  # function -> doc lines
+        self.alias_names: set[str] = set()  # function aliases from macros
         self.scan()
         self.lib.macros = set(self.macros)
 
@@ -655,12 +674,15 @@ class Reader:
             # Not `enum_value`: libclang may be another version than clang, which `__clang_major__` tells.
             macros[name] = e  # the declaration behind each value, including the enum constants
             widths[name] = FIXED.get(width, width), 1 if width == "bool" else 8 * t.get_canonical().get_size()
-        values, brackets = [*widths], {}
+        values, brackets, wrappers = [*widths], {}, []
         for name, macro in macros.items():
             if name not in defined or name in widths or name in self.seen:  # a macro may shadow a real function
                 continue
             if function_like(macro):
-                self.skip(macro, Skip("function-like macro"), kind="macro")
+                if found := wrapper_target(macro):
+                    wrappers.append((name, *found))
+                else:
+                    self.skip(macro, Skip("function-like macro"), kind="macro")
             elif len(list(macro.get_tokens())) == 1:
                 continue
             elif not balanced(name, self.macros, brackets):
@@ -669,8 +691,12 @@ class Reader:
                 values.append(name)
         constants, rejected = probes.evaluate_constants(self.header, self.cflags, values)
         calls = {n for n, m in self.macros.items() if function_like(m)}
-        for name in self.function_aliases([n for n, why in rejected.items() if why == "function alias"], calls):
-            del rejected[name]
+        aliases = self.function_aliases([n for n, why in rejected.items() if why == "function alias"], calls, wrappers)
+        for name in aliases:
+            rejected.pop(name, None)
+        for name, _, _ in wrappers:
+            if name not in aliases:
+                self.skip(macros[name], Skip("function-like macro"), kind="macro")
         for name, why in rejected.items():
             self.skip(macros[name], why, kind="enum" if name in widths else "macro")
         for c in constants:
@@ -682,18 +708,21 @@ class Reader:
                 c.value = value - (value >> (bits - 1) << bits if c.kind.startswith("i") else 0)
         self.lib.constants += constants
 
-    def function_aliases(self, macros: list[str], calls: set[str]) -> list[str]:
+    def function_aliases(self, macros: list[str], calls: set[str], wrappers: list | tuple = ()) -> list[str]:
         """Bind the macros that only rename a function, as `#define EVP_MD_size EVP_MD_get_size` does."""
         # A wrapped one gives the alias its wrapper symbol, without a second wrapper of its own.
         # Not one that a function-like macro covers: in C, a call of the alias would run the macro.
         bound = {f.name: f for f in self.lib.functions if f.name not in calls}
-        if not macros:
+        if not macros and not wrappers:
             return []
         source = f'#include "{self.header}"\n' + "".join(f'"{n}" {n}\n' for n in macros)
-        lines = re.findall(r'^"(\w+)" (\w+)$', probes.preprocess(source, self.cflags), re.M | re.ASCII)
+        text = probes.preprocess(source, self.cflags) if macros else ""
+        lines = re.findall(r'^"(\w+)" (\w+)$', text, re.M | re.ASCII)
         found = [(name, bound[target]) for name, target in lines if target in bound]
+        found += [(n, bound[t]) for n, t, c in wrappers if t in bound and len(bound[t].params) == c]
         # `variadic` is the C name that `verify` asks clang for: it #undefs every macro first.
         self.lib.functions += [replace(f, name=name, variadic=f.name, body="") for name, f in found]
+        self.alias_names.update(name for name, _ in found)
         return [name for name, _ in found]
 
     def variable(self, c):
@@ -896,5 +925,6 @@ class Reader:
                     extra = "\n".join(lines)
                     lib.docs["function", f.name] = f"{doc}\n{extra}" if doc else extra
                 if f.variadic and (doc := lib.docs.get(("function", f.variadic))):
-                    lib.docs["function", f.name] = doc
+                    more = f"\nThis is another name for {f.variadic}." if f.name in self.alias_names else ""
+                    lib.docs["function", f.name] = doc + more
         return lib
