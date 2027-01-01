@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `generate --wrap` now binds a macro alias of a wrapped function to the same wrapper symbol.
 - Headers with an implicit int declaration now bind their other declarations and report the implicit int variable as skipped.
 - Added a `cjson` example that builds and prints a small JSON object with cJSON (by @wuqi296441342).
 - generate now names a header that really declares the unknown type, such as sys/types.h for uid_t, and never suggests stdio.h for it (by @nikhiljangid120).

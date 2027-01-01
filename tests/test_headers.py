@@ -172,3 +172,18 @@ def test_implicit_int_is_skipped_with_its_location(tmp_path):
     text = (tmp_path / "src/bindings.blood").read_text()
     assert 'fn add(a: i32, b: i32) -> i32 = "add"' in text
     assert 'fn get_count() -> i32 = "get_count"' in text
+
+
+def test_alias_of_a_wrapped_static_inline_function(tmp_path):
+    """--wrap binds the macro alias to the wrapper symbol of the function it names."""
+    header = tmp_path / "alias.h"
+    header.write_text(
+        "#include <stdint.h>\nstatic inline int32_t add1(int32_t x) { return x + 1; }\n#define add_one add1\n"
+    )
+    code, out, _ = cli("generate", header, "--name", "case", "--wrap", "-o", tmp_path)
+    assert code == 0, out
+    text = (tmp_path / "src/bindings.blood").read_text()
+    assert '    fn add1(x: i32) -> i32 = "case_wrap_add1"' in text
+    assert '    fn add_one(x: i32) -> i32 = "case_wrap_add1"' in text
+    report = json.loads((tmp_path / "report.json").read_text())
+    assert [s for s in report["skipped"] if s["name"] == "add_one"] == []

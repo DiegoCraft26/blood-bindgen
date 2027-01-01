@@ -684,16 +684,16 @@ class Reader:
 
     def function_aliases(self, macros: list[str], calls: set[str]) -> list[str]:
         """Bind the macros that only rename a function, as `#define EVP_MD_size EVP_MD_get_size` does."""
-        # Not the wrapped ones: their symbol is not the one of the function that the macro names.
-        # Nor one that a function-like macro covers: in C, a call of the alias would run the macro.
-        bound = {f.name: f for f in self.lib.functions if not f.body and f.name not in calls}
+        # A wrapped one gives the alias its wrapper symbol, without a second wrapper of its own.
+        # Not one that a function-like macro covers: in C, a call of the alias would run the macro.
+        bound = {f.name: f for f in self.lib.functions if f.name not in calls}
         if not macros:
             return []
         source = f'#include "{self.header}"\n' + "".join(f'"{n}" {n}\n' for n in macros)
         lines = re.findall(r'^"(\w+)" (\w+)$', probes.preprocess(source, self.cflags), re.M | re.ASCII)
         found = [(name, bound[target]) for name, target in lines if target in bound]
         # `variadic` is the C name that `verify` asks clang for: it #undefs every macro first.
-        self.lib.functions += [replace(f, name=name, variadic=f.name) for name, f in found]
+        self.lib.functions += [replace(f, name=name, variadic=f.name, body="") for name, f in found]
         return [name for name, _ in found]
 
     def variable(self, c):
