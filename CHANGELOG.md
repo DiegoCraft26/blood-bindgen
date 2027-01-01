@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Added a `cjson` example that builds and prints a small JSON object with cJSON (by @wuqi296441342).
+- generate now names a header that really declares the unknown type, such as sys/types.h for uid_t, and never suggests stdio.h for it (by @nikhiljangid120).
+- `check` now evaluates `match` on tuple constants, including binding patterns; nested struct patterns stay unchecked.
+- Evaluate match expressions whose final arm binds the matched value, leaving them unchecked when type inference would rely on shadowed bindings.
 - `blood-bindgen check` now computes constants that destructure a tuple with `let`.
 - Constants that match a struct pattern now get their value instead of staying unchecked.
 - `check` now evaluates a `loop` that breaks with a value, as Blood does.

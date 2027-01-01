@@ -1,0 +1,6 @@
+Package {
+    name: "app"
+    entry: "app.main"
+    ffi: Ffi { symbols: ["cJSON_PrintUnformatted", "cJSON_free"] }
+    deps: [Dep { name: "cjson", source: .Path { path: "../cjson" }, allow_ffi: true }]
+}

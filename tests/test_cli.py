@@ -1138,3 +1138,23 @@ def test_check_format_sarif(tmp_path, monkeypatch, capsys):
     code, (result,) = sarif("--only", "L.odd", "--fail-on-unchecked")
     assert (code, result["ruleId"]) == (1, "unchecked")
     assert sarif("--only", "L.odd", "--fail-on-unchecked", "--allow-unchecked", "L.odd") == (0, [])
+
+
+@pytest.mark.parametrize(
+    ("type_name", "expected_hint", "forbidden"),
+    [
+        ("uid_t", "sys/types.h", "stdio.h"),
+        ("size_t", "stddef.h", "stdio.h"),
+        ("fsblkcnt_t", "--include HEADER", "stdio.h"),
+    ],
+)
+def test_unknown_type_hint_does_not_mislead_with_stdio(tmp_path, capsys, type_name, expected_hint, forbidden):
+    header = tmp_path / "x.h"
+    header.write_text(f"#include <stdbool.h>\nint f({type_name} n);\n")
+    with pytest.raises(SystemExit) as stopped:
+        main(["generate", str(header), "--name", "L", "-o", str(tmp_path / "out")])
+    assert stopped.value.code != 0
+    captured = capsys.readouterr()
+    payload = json.loads(captured.out)
+    assert expected_hint in payload["fix"]
+    assert forbidden not in payload["fix"]

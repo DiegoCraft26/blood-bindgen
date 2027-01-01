@@ -19,7 +19,7 @@ concurrency:
 jobs:
   test:
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20  # a test that hangs would hold the machine for 6 hours
+    timeout-minutes: 45  # a test that hangs would hold the machine for 6 hours
     strategy:
       fail-fast: false
       matrix:

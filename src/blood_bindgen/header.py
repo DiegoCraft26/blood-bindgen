@@ -315,8 +315,26 @@ class Reader:
                 fix = "this is a C++ header: pass a C one, or to `check`, a .cpp file that includes it"
             elif "file not found" in text:
                 fix = "pass the missing folders with -I, or --pkg-config NAME if pkg-config knows the library"
-            elif "unknown type name" in text:
-                fix = "include the header that declares the type first, for example --include stdio.h"
+            elif match := re.search(r"unknown type name '([^']+)'", text):
+                unknown = match.group(1)
+                known = {
+                    "size_t": "stddef.h",
+                    "ptrdiff_t": "stddef.h",
+                    "wchar_t": "stddef.h",
+                    "uid_t": "sys/types.h",
+                    "gid_t": "sys/types.h",
+                    "pid_t": "sys/types.h",
+                    "off_t": "sys/types.h",
+                    "ssize_t": "sys/types.h",
+                    "FILE": "stdio.h",
+                }.get(unknown)
+                if known:
+                    fix = f"include the header that declares {unknown} first, for example --include {known}"
+                else:
+                    fix = (
+                        f"pass the header that declares {unknown} with --include HEADER, "
+                        "or use -I with the folder of the library"
+                    )
             elif "included directly" in text:
                 fix = "bind a header that only has the #include that the message names, with --allow 'prefix*'"
             else:

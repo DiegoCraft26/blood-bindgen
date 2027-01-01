@@ -1,0 +1,46 @@
+/// Builds a small JSON object with cJSON and prints it unformatted.
+/// Bindings: `blood-bindgen generate /usr/include/cjson/cJSON.h --name cjson --lib cjson -o cjson`
+namespace app
+
+/// `char *` from cJSON_PrintUnformatted is a C string that only cJSON_free may release.
+extern service Json {
+    fn print_unformatted(item: Option<std.ffi.Ptr<cjson.cJSON>>) -> Option<std.ffi.CStr> = "cJSON_PrintUnformatted"
+    fn free(text: Option<std.ffi.CStr>) = "cJSON_free"
+}
+
+struct CjsonError { what: str }
+
+/// The generated bindings expose mutable item pointers as Option<MutPtr<cJSON>>.
+fn view_of(item: Option<std.ffi.MutPtr<cjson.cJSON>>) -> Option<std.ffi.Ptr<cjson.cJSON>> {
+    item.map { move p => std.ffi.Ptr.as_const(p) }
+}
+
+fn need(item: Option<std.ffi.MutPtr<cjson.cJSON>>) -> std.ffi.MutPtr<cjson.cJSON> fails { CjsonError } {
+    let .Some(value) = item else { fail CjsonError { what: "cJSON allocation failed" } }
+    value
+}
+
+fn check_add(code: i32) fails { CjsonError } {
+    if code == 0 { fail CjsonError { what: "cJSON add failed" } }
+}
+
+pub fn main() needs { std.sys.Stdio } fails { CjsonError, std.Malformed, std.sys.IoError } {
+    provide { cjson.C, Json, std.mem.Arena } {
+        let root = need(cjson.C.cJSON_CreateObject())?
+        defer cjson.C.cJSON_Delete(.Some(root))
+
+        let name = std.ffi.CStr.from_str("blood")?
+        need(cjson.C.cJSON_AddStringToObject(.Some(root), .Some(c"name"), .Some(name)))?
+        need(cjson.C.cJSON_AddNumberToObject(.Some(root), .Some(c"version"), 1.0))?
+
+        let scores = need(cjson.C.cJSON_CreateArray())?
+        check_add(cjson.C.cJSON_AddItemToArray(.Some(scores), .Some(need(cjson.C.cJSON_CreateNumber(10.0))?)))?
+        check_add(cjson.C.cJSON_AddItemToArray(.Some(scores), .Some(need(cjson.C.cJSON_CreateNumber(20.0))?)))?
+        check_add(cjson.C.cJSON_AddItemToObject(.Some(root), .Some(c"scores"), .Some(scores)))?
+
+        let printed = Json.print_unformatted(view_of(.Some(root)))
+        let .Some(text) = printed else { fail CjsonError { what: "cJSON_PrintUnformatted failed" } }
+        defer Json.free(.Some(text))
+        std.sys.Stdio.write_out("${text.to_str()?}\n")?
+    }
+}

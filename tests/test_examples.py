@@ -60,6 +60,7 @@ line 2: mismatched tag
 """
 EXPECTED = {
     "cairo": ("cairo/cairo.h", FACE),
+    "cjson": ("cjson/cJSON.h", '{"name":"blood","version":1,"scores":[10,20]}\n'),
     "curl": ("curl/curl.h", "hello from the server\n"),
     "expat": ("expat.h", OUTLINE),
     "jansson": ("jansson.h", 'Pedro Páramo, 1955\nRayuela, 1963\n{"title":"2666","year":2004}\n'),
