@@ -30,7 +30,13 @@ class Type:
 @dataclass(frozen=True)
 class Value:
     type: Type
-    data: object  # {field: Value} of a struct, Values of a tuple or array (one if it repeats), a variant's name
+    data: object  # {field: Value} of a struct, Values of a tuple or array (one if it repeats), or a Variant
+
+
+@dataclass(frozen=True)
+class Variant:
+    name: str
+    payload: tuple[Value, ...]
 
 
 @dataclass
@@ -40,6 +46,7 @@ class Scope:
     values: dict[str, Value | tuple | None] = field(default_factory=dict)
     structs: dict[str, tuple[Type, dict[str, Type]] | None] = field(default_factory=dict)
     enums: dict[str, tuple[Type, set[str]] | None] = field(default_factory=dict)
+    enum_payloads: dict[str, dict[str, tuple[Type, ...] | None]] = field(default_factory=dict)
     space: str = ""  # the namespace
 
     def find(self, table: dict, name: str):
@@ -318,6 +325,8 @@ class Parser:
     def pattern(self) -> tuple:
         """A literal, a constant or a variant. `_` is a name like any other."""
         node = self.unary() if self.t.peek() != "(" else ()
+        if node and node[0] == "call" and dotted(node[1]):
+            return node
         if not node or node[0] not in ("number", "known", "name", "field"):
             raise Unknown
         return node
@@ -508,7 +517,8 @@ class Evaluator:
         if found := self.scope.find(self.scope.values, ".".join(names)):
             return found
         kind, variants = self.scope.find(self.scope.enums, ".".join(names[:-1])) or (None, ())
-        if names[-1] in variants:
+        payloads = self.scope.find(self.scope.enum_payloads, ".".join(names[:-1])) or {}
+        if names[-1] in variants and names[-1] not in payloads:
             return Value(kind, names[-1])
         kind, name = names[-2:] if len(names) == 2 or len(names) == 3 and names[0] == "std" else ("", "")
         if kind in BITS and (name in ("MIN", "MAX") or name[:4] in ("MIN_", "MAX_") and name[4:].lower() in BITS):
@@ -529,6 +539,20 @@ class Evaluator:
         names = dotted(callee)
         if not names or names[0] in self.locals:
             names = []
+        if len(names) > 1:
+            enum = self.scope.find(self.scope.enums, ".".join(names[:-1]))
+            payloads = self.scope.find(self.scope.enum_payloads, ".".join(names[:-1])) or {}
+            if enum and names[-1] in payloads:
+                kind, _ = enum
+                types = payloads[names[-1]]
+                if types is None:
+                    raise Unknown
+                if len(args) != len(types):
+                    raise Unknown
+                return Value(
+                    kind,
+                    Variant(names[-1], tuple(self.value(node, type_) for node, type_ in zip(args, types, strict=True))),
+                )
         if names[-1:] == ["from_bits"] and names[:-1] in (["f32"], ["f64"], ["std", "f32"], ["std", "f64"]):
             kind = names[-2]
             if len(args) != 1:
@@ -660,19 +684,55 @@ class Evaluator:
             raise Unknown
         for patterns, result in arms:
             for pattern in patterns:
-                names = dotted(pattern)
-                if names[:1] and names[0] in self.locals:
-                    raise Unknown  # it binds a new name
-                key = None if names == ["_"] else self.value(pattern, subject.type).data
-                if any(key == k and type(key) is type(k) for k, _ in cases):
+                payload_patterns = ()
+                if pattern[0] == "call":
+                    names = dotted(pattern[1])
+                    enum = self.scope.find(self.scope.enums, ".".join(names[:-1]))
+                    payloads = self.scope.find(self.scope.enum_payloads, ".".join(names[:-1])) or {}
+                    if not enum or enum[0] != subject.type or names[-1] not in payloads or payloads[names[-1]] is None:
+                        raise Unknown
+                    if len(pattern[2]) != len(payloads[names[-1]]):
+                        raise Unknown
+                    payload_patterns = tuple(zip(pattern[2], payloads[names[-1]], strict=True))
+                    key = names[-1]
+                else:
+                    names = dotted(pattern)
+                    if names[:1] and names[0] in self.locals:
+                        raise Unknown  # it binds a new name
+                    key = None if names == ["_"] else self.value(pattern, subject.type).data
+                if any(key == k and type(key) is type(k) for k, _, _ in cases):
                     raise Unknown
-                cases.append((key, result))
-        keys = [k for k, _ in cases]
+                cases.append((key, result, payload_patterns))
+        keys = [k for k, _, _ in cases]
         variants = next((e[1] for e in self.scope.enums.values() if e and e[0] == subject.type), {True, False})
         if None not in keys and not (subject.type.name not in (*BITS, "str") and variants <= {*keys}):
             raise Unknown
-        taken = next(r for k, r in cases if k == (subject.data if subject.data in keys else None))
-        return self.branch(taken, *(r for _, r in cases if r is not taken), want=want)
+        subject_key = subject.data.name if isinstance(subject.data, Variant) else subject.data
+        selected = next((case for case in cases if case[0] == (subject_key if subject_key in keys else None)), None)
+        if not selected:
+            raise Unknown
+        key, taken, payload_patterns = selected
+        bindings = {}
+        if payload_patterns:
+            if not isinstance(subject.data, Variant) or subject.data.name != key:
+                raise Unknown
+            for pattern, value in zip(payload_patterns, subject.data.payload, strict=True):
+                node, _ = pattern
+                names = dotted(node)
+                if node[0] == "name" and names == ["_"]:
+                    continue
+                if node[0] == "name" and self.named(names, missing=None) is None:
+                    if names[0] in self.locals or names[0] in bindings:
+                        raise Unknown
+                    bindings[names[0]] = value
+                    continue
+                if self.value(node, value.type) != value:
+                    raise Unknown
+        before, self.locals = self.locals, {**self.locals, **bindings}
+        try:
+            return self.branch(taken, *(r for _, r, _ in cases if r is not taken), want=want)
+        finally:
+            self.locals = before
 
 
 def evaluate(node: tuple, want: Type | None, scope: Scope) -> Value:

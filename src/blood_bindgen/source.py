@@ -63,6 +63,7 @@ class Enum:
     variants: list[tuple[str, int]]
     problem: str = ""
     at: tuple = field(default=(), compare=False)
+    payloads: dict[str, tuple[Type, ...] | None] = field(default_factory=dict)
 
 
 @dataclass
@@ -318,8 +319,19 @@ def variant(body: Tokens, e: Enum):
         if body.accept("("):
             body.block()
     name = body.take().removeprefix("r#")
-    if body.peek() in ("(", "{"):
-        raise Uncompared("enum has payload variants")
+    if body.accept("("):
+        types = []
+        while not body.accept(")"):
+            types.append(body.type())
+            if not body.accept(","):
+                body.take(")")
+                break
+        e.payloads[name] = tuple(types)
+        e.problem = e.problem or "enum has payload variants"
+    elif body.accept("{"):
+        body.block()
+        e.payloads[name] = None
+        e.problem = e.problem or "enum has payload variants"
     value = e.variants[-1][1] + 1 if e.variants else 0
     if body.accept("="):
         found = evaluated(body, Type(next((x for x in e.repr.split() if x in BITS), "i64")))
@@ -501,7 +513,12 @@ def constants(texts: list[str]) -> list[Constant]:
         if s := structs.get(name):
             scope.structs[full] = None if s.problem else (Type(name), dict(s.fields))
         if e := enums.get(name):
-            scope.enums[full] = None if e.problem else (Type(name), {variant for variant, _ in e.variants})
+            scope.enums[full] = (
+                None
+                if e.problem and e.problem != "enum has payload variants"
+                else (Type(name), {variant for variant, _ in e.variants})
+            )
+            scope.enum_payloads[full] = e.payloads
     files = [Tokens(text, names, i) for i, text in enumerate(texts)]
     declared = collections.Counter(f"{t.space}.{t.peek()}".replace("r#", "") for t in files for _ in initializers(t))
     scope.values = dict.fromkeys(declared)

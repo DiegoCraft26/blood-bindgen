@@ -293,6 +293,27 @@ def test_a_variant_is_not_a_string():
     assert values(PRELUDE)["KIND"] is None
 
 
+@pytest.mark.parametrize("subject, expected", [("O.S(3i32)", 3), ("O.N", 0)])
+def test_a_match_can_bind_an_enum_payload(subject, expected):
+    text = f"enum O {{ S(i32), N }}\nconst X: i32 = match {subject} {{ O.S(x) => x, O.N => 0i32 }}\n"
+    assert values(text)["X"] == expected
+
+
+def test_a_struct_enum_payload_is_not_assumed_to_be_empty():
+    text = "enum O { S { value: i32 }, N }\nconst X: i32 = match O.N { O.S => 1i32, O.N => 0i32 }\n"
+    assert values(text)["X"] is None
+
+
+def test_payload_enums_are_still_uncompared():
+    enums = source.read(["enum O { S(i32), N }\n"])[2]
+    assert enums["O"].problem == "enum has payload variants"
+
+
+def test_a_match_with_the_wrong_enum_payload_arity_is_unknown():
+    text = "enum O { S(i32), N }\nconst X: i32 = match O.S(3i32) { O.S() => 0i32, O.N => 0i32 }\n"
+    assert values(text)["X"] is None
+
+
 @pytest.mark.parametrize(
     "expr", ["9" * 200_000, "(" * 50_000, "1 + " * 50_000 + "1", "{ let a = " * 2000, "-" * 50_000 + "1"]
 )
