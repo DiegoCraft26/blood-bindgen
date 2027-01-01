@@ -95,6 +95,27 @@ def test_result_must_use_doc_lines(tmp_path):
     assert "result must be used" not in lines[plain - 1]
 
 
+
+def test_result_never_null_doc_lines(tmp_path):
+    """returns_nonnull and _Nonnull results add a doc line, keeping comments above it."""
+    header = pathlib.Path(__file__).parent / "headers" / "result_never_null_doc.h"
+    code, out, _ = cli("generate", header, "--name", "case", "-o", tmp_path)
+    assert code == 0, out
+    lines = (tmp_path / "src/bindings.blood").read_text().splitlines()
+    stripped = {s.lstrip() for s in lines}
+    assert "/// The result is never null." in stripped
+    pick = lines.index('    fn pick(@ptr mut q: [i32]) -> Option<std.ffi.MutPtr<i32>> = "pick"')
+    assert lines[pick - 1] == "    /// The result is never null."
+    marked = lines.index('    fn marked(@ptr mut q: [i32]) -> Option<std.ffi.MutPtr<i32>> = "marked"')
+    assert lines[marked - 1] == "    /// The result is never null."
+    documented = lines.index('    fn documented(@ptr mut q: [i32]) -> Option<std.ffi.MutPtr<i32>> = "documented"')
+    assert lines[documented - 2 : documented] == [
+        "    /// Already documented.",
+        "    /// The result is never null.",
+    ]
+    plain = lines.index('    fn plain(@ptr mut q: [i32]) -> Option<std.ffi.MutPtr<i32>> = "plain"')
+    assert "result is never null" not in lines[plain - 1]
+
 def test_nonnull_parameter_doc_lines(tmp_path):
     """nonnull, nonnull(1, 3) and _Nonnull add doc lines without changing the signature."""
     header = pathlib.Path(__file__).parent / "headers" / "nonnull_parameter_doc.h"
