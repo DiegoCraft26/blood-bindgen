@@ -108,7 +108,7 @@ TITLES = {
     "Throws": "throw throws raises exception",
     "See also": "see sa seealso",
 }
-PARAM = r"(?:\s*\[[\w, ]+\])?\s+(\w+(?:,\w+)*|\.\.\.)\s+(?=\S)"
+PARAM = r"(?:\s*\[[\w, ]+\])?\s+(?:\*(?=\w))?(\w+(?:,\w+)*|\.\.\.)\s+(?=\S)"
 HEADING = r"\s+\S+\s+(.+?)\s*$"
 # (commands, what follows, what to write). Of two rows for a command, the first that matches counts.
 ITEMS = [  # each starts a line of its own, also after some text

@@ -1466,3 +1466,24 @@ def test_html_headings():
     example = [f"`{literal}`", "```html", literal, "```"]
     assert doxygen.translated(example) == example
     assert doxygen.translated(["@code", literal, "@endcode"]) == ["```c", literal, "```"]
+
+
+@pytest.mark.parametrize("prefix", ["@", "\\"])
+def test_pointer_param_name(prefix):
+    example = [
+        f"{prefix}param *out The result",
+        f"{prefix}param [out] *buffer Output buffer",
+        f"Literal: `{prefix}param *out The result`",
+        f"{prefix}code",
+        f"{prefix}param *out The result",
+        f"{prefix}endcode",
+    ]
+    expected = [
+        "`out`: The result",
+        "`buffer`: Output buffer",
+        f"Literal: `{prefix}param *out The result`",
+        "```c",
+        f"{prefix}param *out The result",
+        "```",
+    ]
+    assert doxygen.translated(example) == expected

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Doxygen parameter names with a leading pointer star now render as the parameter name in doc comments.
+
 ## 1.0.1 (released 2027-01-01)
 
 - HTML headings from `<h1>` to `<h6>` become Markdown headings in doc comments (by @pxlxn).
