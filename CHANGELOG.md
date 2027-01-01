@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Added a header test case covering structs with arrays, like the ones GLFW uses.
 - Aliases of documented C functions now carry the target's documentation and a line saying which function they rename.
 - Headers with an implicit int declaration now bind their other declarations and report the implicit int variable as skipped.
 - Added a `cjson` example that builds and prints a small JSON object with cJSON (by @wuqi296441342).
