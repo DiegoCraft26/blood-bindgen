@@ -374,6 +374,8 @@ def block(line: str) -> str | None:
     line = re.sub(r"^([ \t]*)-#[ \t]+", r"\g<1>1. ", line)
     if RULE.fullmatch(line.strip()):
         return ""
+    if re.fullmatch(r"\s*[@\\][{}]\s*", line):
+        return None
     if m := re.match(r"(\s*)[@\\](\w+)", line):
         # `@name: its name` is a parameter in the comments of Linux and GLib, not a command.
         if m[2] in DROPPED and not re.match(r":[ \t]*\S", line[m.end() :]):
