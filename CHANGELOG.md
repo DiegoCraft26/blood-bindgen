@@ -4,15 +4,20 @@
 
 - HTML ordered lists now render as numbered items instead of bullets.
 - Doxygen group marks `@{` and `@}` (and `\{` and `\}`) are dropped from doc comments (by @jaxels1).
-
+- Doxygen `@param` and `@tparam` with a colon after the name are formatted as parameter entries (by @jaxels1).
+- Doxygen `@return - the size` now renders as `Returns: the size` while `@return -1` keeps its minus sign (by @TPOALOS).
+- Doc comments hide inline Doxygen `@anchor` labels outside code examples (by @ihprokinguni2042-crypto).
 - Doxygen inline formulas with `@f(` and `@f)` (or `\f(` and `\f)`) now become Markdown code spans in doc comments (by @loaff123).
+- Javadoc links such as `{@link io_close}` now show the target as inline code or the supplied label in doc comments (by @rishikrrontala-bot).
 - Doxygen `@retval` drops the dash between a return value and its description, as in `@retval 0 - on success` (by @JoelObinnaEze).
+- Parameter names keep their array suffix in doc comments, including `out[]` and `out[4]` (by @pxlxn).
 - HTML `&mdash;` and `&ndash;` entities now render as `-` in doc comments (by @JoelObinnaEze).
 - A struct that ends in another one with a zero-length array is no longer lent as a copy, and `--wrap` leaves out the structs and
   unions that clang and GCC pass in different ways.
 - `check` leaves `unchecked`, with the reason, what it cannot compare fairly: a constant that only shares its name with one of an
   unrelated C file, files for two different systems, a function that a macro stubs, and an enum with data.
 - Printable ASCII HTML numeric entities such as `&#39;` and `&#x22;` are now decoded in doc comments (by @JoelObinnaEze).
+- Javadoc `{@code x}` now renders as inline code in doc comments (by @JoelObinnaEze).
 - `generate --wrap` binds functions that take or return a struct with bit-fields or packed members: the wrapper takes it, and
   writes the result, through a pointer.
 - `generate --wrap` binds a macro that renames a wrapped function, as `#define twice twice_c`.
