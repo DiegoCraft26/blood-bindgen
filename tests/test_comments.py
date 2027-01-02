@@ -1750,8 +1750,13 @@ def test_html_underline_and_ins():
     line = "It <u>must</u> be <ins>closed</ins>."
     assert doxygen.translated([line]) == ["It must be closed."]
     assert doxygen.translated(['<U class="x">A</U> and <ins>B</ins>']) == ["A and B"]
+    assert doxygen.translated(["It<u> must </u>be"]) == ["It must be"]
+    assert doxygen.translated(["It <u> must </u> be"]) == ["It must be"]
     assert doxygen.translated(["<u></u> <ins>  </ins>"]) == ["<u></u> <ins>  </ins>"]
     assert doxygen.translated(["<u>one", "", "two</u>"]) == ["<u>one", "", "two</u>"]
+    assert doxygen.translated(["<code><u>foo</u></code>"]) == ["`<u>foo</u>`"]
+    assert doxygen.translated(['@c "<u>x</u>"']) == ['`"<u>x</u>"`']
+    assert doxygen.translated(["<code><ins>foo</ins></code> and <ins>bar</ins>"]) == ["`<ins>foo</ins>` and bar"]
     literal = [f"`{line}`", "```html", line, "```"]
     assert doxygen.translated(literal) == literal
     assert doxygen.translated(["@code", line, "@endcode"]) == ["```c", line, "```"]

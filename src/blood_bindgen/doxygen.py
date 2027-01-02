@@ -248,8 +248,17 @@ INLINE = [
         lambda m: f"~~{m[2].strip()}~~" if m[2].strip() and "~~" not in m[2] else m[0],
     ),
     (
-        rf"(?i)<(?P<tag>u|ins){HTML_ATTRIBUTES}>((?:(?!{BLANK}|</?(?P=tag)(?=[ \t>]))[^`{ASIDE}])+)</(?P=tag)>",
-        lambda m: m[2].strip() if m[2].strip() else m[0],
+        rf"{SPAN}|(?i:<(?P<tag>u|ins){HTML_ATTRIBUTES}>"
+        rf"(?P<words>(?:(?!{BLANK}|</?(?P=tag)(?=[ \t>]))[^`{ASIDE}])+)</(?P=tag)>)",
+        lambda m: (
+            (
+                (" " if w[0].isspace() and m.start() and not m.string[m.start() - 1].isspace() else "")
+                + w.strip()
+                + (" " if w[-1].isspace() and m.end() < len(m.string) and not m.string[m.end()].isspace() else "")
+            )
+            if (w := m["words"]) and w.strip()
+            else m[0]
+        ),
     ),
     (
         rf"""(?i)<a\s+href=(?P<q>["'])(?P<url>[^\s()"'<>`{ASIDE}]+)(?P=q)[^>]*>"""
