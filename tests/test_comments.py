@@ -1741,6 +1741,16 @@ def test_html_dash_entities():
     assert doxygen.translated(["@code", line, "@endcode"]) == ["```c", line, "```"]
 
 
+def test_html_math_entities():
+    line = "Requires n &ge; 1 and x &asymp; 0."
+    assert doxygen.translated([line]) == ["Requires n ≥ 1 and x ≈ 0."]
+    assert doxygen.translated([f"`{line}`"]) == [f"`{line}`"]
+    assert doxygen.translated(["@code", line, "@endcode"]) == ["```c", line, "```"]
+    for fence in ("```", "~~~"):
+        example = [fence, line, fence]
+        assert doxygen.translated(example) == example
+
+
 def test_doxygen_group_marks():
     assert doxygen.translated(["@defgroup io Input", "@{", "Reads and writes.", "@}"]) == ["Reads and writes."]
     assert doxygen.translated([r"  \{  ", "Body.", r"  \}  "]) == ["Body."]

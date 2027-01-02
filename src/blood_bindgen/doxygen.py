@@ -210,7 +210,8 @@ def numeric_entity(m: re.Match, *, angle: bool = False) -> str:
 
 
 def entities(text: str, *, angle: bool = True) -> str:
-    named = {"quot": '"', "amp": "&", "mdash": "-", "ndash": "-", **({"lt": "<", "gt": ">"} if angle else {})}
+    named = {"quot": '"', "amp": "&", "mdash": "-", "ndash": "-"}
+    named.update({"lt": "<", "gt": ">"} if angle else {"ge": "≥", "asymp": "≈"})
     return re.sub(
         rf"&({'|'.join(named)});|{NUMERIC_ENTITY}",
         lambda m: named[m[1]] if m[1] else numeric_entity(m, angle=angle),
@@ -236,7 +237,7 @@ INLINE = [
     (
         rf"(?i:<(?P<tag>tt|code|c|kbd|samp){HTML_ATTRIBUTES}>\s*"
         rf"((?:(?!{BLANK})[^`{ASIDE}])+?)\s*</(?P=tag)>)"
-        rf"|(?i:</?(?:center|small|span){HTML_ATTRIBUTES}>)|&(?:quot|amp|mdash|ndash);",
+        rf"|(?i:</?(?:center|small|span){HTML_ATTRIBUTES}>)|&(?:quot|amp|mdash|ndash|ge|asymp);",
         lambda m: f"`{entities(m[2])}`" if m[2] else "" if m[0][0] == "<" else entities(m[0], angle=False),
     ),
     (
