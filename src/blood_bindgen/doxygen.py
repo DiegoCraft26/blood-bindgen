@@ -92,7 +92,7 @@ REGIONS = [
     # Notes for the authors of the library.
     *(
         (rf"(?i:<{name}{HTML_ATTRIBUTES}>)(?=(?:(?!(?i:</{name}\s*>)).)*<!--)", rf"(?i:</{name}\s*>)", span)
-        for name in "tt code c kbd samp".split()
+        for name in "tt code c kbd samp constant varname".split()
     ),
     (r"<!--", r"-->", comment),
     (rf"{AT}internal\b", r"[@\\]endinternal\b|\Z", cut),
@@ -221,7 +221,7 @@ def entities(text: str, *, angle: bool = True) -> str:
 # (pattern, what to write), in this order. Code spans, formulas and escapes such as `@@` are already set aside.
 INLINE = [
     (
-        rf"(?i:<(?P<tag>tt|code|c|kbd|samp){HTML_ATTRIBUTES}>(?:(?!{BLANK}).)*?</(?P=tag)\s*>)"
+        rf"(?i:<(?P<tag>tt|code|c|kbd|samp|constant|varname){HTML_ATTRIBUTES}>(?:(?!{BLANK}).)*?</(?P=tag)\s*>)"
         r"|[ \t]+[@\\]anchor[ \t]+\w+(?:[.:-]\w+)*(?!\S)",
         lambda m: m[0] if m[1] else "",
     ),
@@ -234,7 +234,7 @@ INLINE = [
     (r"\\(--|::|[%#&$\x22.=])", r"\1"),
     # Not around a code span, nor over a blank line.
     (
-        rf"(?i:<(?P<tag>tt|code|c|kbd|samp){HTML_ATTRIBUTES}>\s*"
+        rf"(?i:<(?P<tag>tt|code|c|kbd|samp|constant|varname){HTML_ATTRIBUTES}>\s*"
         rf"((?:(?!{BLANK})[^`{ASIDE}])+?)\s*</(?P=tag)>)"
         rf"|(?i:</?(?:center|small|span){HTML_ATTRIBUTES}>)|&(?:quot|amp|mdash|ndash);",
         lambda m: f"`{entities(m[2])}`" if m[2] else "" if m[0][0] == "<" else entities(m[0], angle=False),
@@ -439,7 +439,7 @@ def html_paragraphs(lines: list[str]) -> list[str]:
 
 
 INLINE_TAG = re.compile(
-    rf"(?is)<(?P<tag>(?P<code>tt|code|c|kbd|samp)|b|strong|i|em|del|s|strike|a){HTML_ATTRIBUTES}>"
+    rf"(?is)<(?P<tag>(?P<code>tt|code|c|kbd|samp|constant|varname)|b|strong|i|em|del|s|strike|a){HTML_ATTRIBUTES}>"
     rf"(?:(?!{BLANK}|(?(code)(?!)|<(?P=tag)(?=[ \t>]))).)*?</(?P=tag)>"
 )
 

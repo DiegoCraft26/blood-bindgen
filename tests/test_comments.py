@@ -1363,6 +1363,18 @@ def test_keyboard_and_sample_output():
     assert doxygen.translated(["@code", text, "@endcode"]) == ["```c", text, "```"]
 
 
+def test_docbook_constant_and_varname():
+    text = "Returns <constant>EOF</constant> in <varname>err</varname>."
+    assert doxygen.translated([text]) == ["Returns `EOF` in `err`."]
+    assert doxygen.translated(["<constant>EOF</varname>"]) == ["<constant>EOF</varname>"]
+    assert doxygen.translated(["<CONSTANT>EOF</CONSTANT>"]) == ["`EOF`"]
+    assert doxygen.translated(["<constant><!-- internal --></constant>"]) == ["`<!-- internal -->`"]
+    assert doxygen.translated(["<constant>", "-# x", "</constant>"]) == ["`-# x`"]
+    literal = [f"`{text}`", "```xml", text, "```"]
+    assert doxygen.translated(literal) == literal
+    assert doxygen.translated(["@code", text, "@endcode"]) == ["```c", text, "```"]
+
+
 def test_html_inline_code_tags():
     assert doxygen.translated(["Returns <tt>0</tt> on success."]) == ["Returns `0` on success."]
     assert doxygen.translated(["Use <code>foo()</code> and <c>bar</c>."]) == ["Use `foo()` and `bar`."]
