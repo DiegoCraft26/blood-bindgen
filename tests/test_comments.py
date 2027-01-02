@@ -1534,6 +1534,16 @@ def test_array_parameter_names():
     assert doxygen.translated(["@code", line, "@endcode"]) == ["```c", line, "```"]
 
 
+def test_html_math_entities():
+    line = "a &times; b &le; c &ge; d &ne; e &plusmn; f &divide; g"
+    assert doxygen.translated([line]) == ["a × b ≤ c ≥ d ≠ e ± f ÷ g"]
+    assert doxygen.translated(["x &minus; y &approx; z &infin; &equiv; w"]) == ["x − y ≈ z ∞ ≡ w"]
+    assert doxygen.translated([f"<code>{line}</code>"]) == ["`a × b ≤ c ≥ d ≠ e ± f ÷ g`"]
+    literal = [f"`{line}`", "```", line, "```"]
+    assert doxygen.translated(literal) == literal
+    assert doxygen.translated(["@code", line, "@endcode"]) == ["```c", line, "```"]
+
+
 def test_html_paragraphs():
     assert doxygen.translated(["One.<p>Two.</p>"]) == ["One.", "", "Two."]
     assert doxygen.translated(["One.", "<p>Two.</p>"]) == ["One.", "", "Two."]
