@@ -1277,6 +1277,12 @@ def test_doxygen_structural_and_conditional_directives(prefix):
         # Java has a `{@code x}` that needs no `@endcode`.
         ("An array of {@code n} boxes.\n@param n how many", "An array of `n` boxes.\n`n`: how many"),
         ("@brief\nOpens it.", "Opens it."),
+        ("@brief: Opens the file.", "Opens the file."),
+        ("\\brief:\nOpens it.", "Opens it."),
+        ("@short: Summary.", "Summary."),
+        ("@brief::name", "@brief::name"),
+        ("`@brief: example`\n```\n@brief: example\n```", "`@brief: example`\n```\n@brief: example\n```"),
+        ("@code\n@brief: example\n@endcode", "```c\n@brief: example\n```"),
         ("@code\nreturn x@endcode\n@note N", "```c\nreturn x\n```\nNote: N"),
         # A region may begin and end in the middle of a line.
         ("The line \\htmlonly<b>-1</b> to\n2\\endhtmlonly into two.", "The line\ninto two."),
