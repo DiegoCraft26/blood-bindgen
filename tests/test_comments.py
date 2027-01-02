@@ -1788,3 +1788,24 @@ def test_presentational_html_in_prose():
     assert doxygen.translated(['<code><span class="x">file</span></code>']) == ['`<span class="x">file</span>`']
     assert doxygen.translated(["<code>users' &lt;span&gt;</code>"]) == ["`users' <span>`"]
     assert doxygen.translated([f"`{line}`"]) == [f"`{line}`"]
+
+
+def test_capitalized_deprecated_and_todo_commands():
+    assert doxygen.translated(["@Deprecated Use v2.", "@Todo Optimize."]) == [
+        "Deprecated: Use v2.",
+        "Todo: Optimize.",
+    ]
+    assert doxygen.translated([r"\Deprecated Use v2.", r"\Todo Optimize."]) == [
+        "Deprecated: Use v2.",
+        "Todo: Optimize.",
+    ]
+    literal = ["`@Deprecated Use v2.`", "```", "@Todo Optimize.", "```", "@code", "@Deprecated Use v2.", "@endcode"]
+    assert doxygen.translated(literal) == [
+        "`@Deprecated Use v2.`",
+        "```",
+        "@Todo Optimize.",
+        "```",
+        "```c",
+        "@Deprecated Use v2.",
+        "```",
+    ]

@@ -396,7 +396,7 @@ def block(line: str) -> str | None:
         # `@name: its name` is a parameter in the comments of Linux and GLib, not a command.
         if m[2] in DROPPED and not re.match(r":[ \t]*\S", line[m.end() :]):
             return None
-        for follows, write in STARTS.get(m[2], ()):
+        for follows, write in STARTS.get(m[2].lower(), ()):
             if found := follows.match(line, m.end()):
                 return block((m[1] + found.expand(write) + line[found.end() :]).rstrip())
     return line
