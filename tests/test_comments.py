@@ -1628,3 +1628,18 @@ def test_html_numeric_entities():
     literal = [f"`{line}`", "```", line, "```"]
     assert doxygen.translated(literal) == literal
     assert doxygen.translated(["@code", line, "@endcode"]) == ["```c", line, "```"]
+
+
+def test_doxygen_percent_link_suppressor():
+    line = "Use %Buffer here."
+    assert doxygen.translated([line]) == ["Use Buffer here."]
+    assert doxygen.translated(["100% sure", r"\%Buffer", "<code>%d</code>", "<code>%Buffer</code>"]) == [
+        "100% sure",
+        "%Buffer",
+        "`%d`",
+        "`%Buffer`",
+    ]
+    assert doxygen.translated(['<a href="https://x.org/%foo">%Bar</a>']) == ["[Bar](https://x.org/%foo)"]
+    literal = [f"`{line}`", "`%d`", "```", line, "```"]
+    assert doxygen.translated(literal) == literal
+    assert doxygen.translated(["@code", line, "@endcode"]) == ["```c", line, "```"]
