@@ -398,7 +398,10 @@ def block(line: str) -> str | None:
             return None
         for follows, write in STARTS.get(m[2], ()):
             if found := follows.match(line, m.end()):
-                return block((m[1] + found.expand(write) + line[found.end() :]).rstrip())
+                rest = line[found.end() :]
+                if write.endswith(":") and rest.startswith(("@", "\\")):
+                    rest = " " + rest
+                return block((m[1] + found.expand(write) + rest).rstrip())
     return line
 
 

@@ -1788,3 +1788,12 @@ def test_presentational_html_in_prose():
     assert doxygen.translated(['<code><span class="x">file</span></code>']) == ['`<span class="x">file</span>`']
     assert doxygen.translated(["<code>users' &lt;span&gt;</code>"]) == ["`users' <span>`"]
     assert doxygen.translated([f"`{line}`"]) == [f"`{line}`"]
+
+
+def test_doxygen_note_before_inline_command():
+    assert doxygen.translated(["@note@c NULL is allowed."]) == ["Note: `NULL` is allowed."]
+    assert doxygen.translated([r"\note\c NULL is allowed."]) == ["Note: `NULL` is allowed."]
+    assert doxygen.translated(["@note @c NULL is allowed."]) == ["Note: `NULL` is allowed."]
+    assert doxygen.translated(["Keep `@note@c NULL` literal."]) == ["Keep `@note@c NULL` literal."]
+    assert doxygen.clean(["@code", "@note@c NULL", "@endcode"]) == "```c\n@note@c NULL\n```"
+    assert doxygen.translated(["```c", "@note@c NULL", "```"]) == ["```c", "@note@c NULL", "```"]
