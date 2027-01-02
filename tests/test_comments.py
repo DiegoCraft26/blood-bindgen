@@ -1481,6 +1481,15 @@ def test_array_parameter_names():
     assert doxygen.translated(["@code", line, "@endcode"]) == ["```c", line, "```"]
 
 
+def test_html_horizontal_rules():
+    assert doxygen.translated(["One.", "<hr>", "Two."]) == ["One.", "", "---", "", "Two."]
+    assert doxygen.translated(["One. <HR /> Two."]) == ["One.", "", "---", "", "Two."]
+    assert doxygen.translated(["One.", "", "<hr/>", "", "Two."]) == ["One.", "", "---", "", "Two."]
+    literal = ["`<hr>`", "```html", "<hr>", "```"]
+    assert doxygen.translated(literal) == literal
+    assert doxygen.translated(["@code", "<hr>", "@endcode"]) == ["```c", "<hr>", "```"]
+
+
 def test_html_paragraphs():
     assert doxygen.translated(["One.<p>Two.</p>"]) == ["One.", "", "Two."]
     assert doxygen.translated(["One.", "<p>Two.</p>"]) == ["One.", "", "Two."]

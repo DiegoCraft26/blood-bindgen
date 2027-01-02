@@ -436,4 +436,6 @@ def translated_prose(lines: list[str]) -> list[str]:
     text = "\n".join(x for x in found if x is not None).replace(CUT, "-#")
     for pattern, write in INLINE:
         text = re.sub(pattern, write, text, flags=re.S)
+    # Leave a blank line before a rule so it cannot underline the preceding text as a heading.
+    text = re.sub(r"(?i)[ \t]*<hr[ \t]*/?>[ \t]*", "\n\n---\n\n", text)
     return text.split("\n")
