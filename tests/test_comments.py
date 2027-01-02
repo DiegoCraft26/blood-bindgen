@@ -1788,3 +1788,11 @@ def test_presentational_html_in_prose():
     assert doxygen.translated(['<code><span class="x">file</span></code>']) == ['`<span class="x">file</span>`']
     assert doxygen.translated(["<code>users' &lt;span&gt;</code>"]) == ["`users' <span>`"]
     assert doxygen.translated([f"`{line}`"]) == [f"`{line}`"]
+
+
+def test_html_apos_entity():
+    assert doxygen.translated(["Write &quot; and &apos; here."]) == ["Write \" and ' here."]
+    assert doxygen.translated(["<code>it&apos;s</code>"]) == ["`it's`"]
+    assert doxygen.translated(["Keep `&apos;` literal."]) == ["Keep `&apos;` literal."]
+    assert doxygen.clean(["@code", "it&apos;s", "@endcode"]) == "```c\nit&apos;s\n```"
+    assert doxygen.translated(["```c", "it&apos;s", "```"]) == ["```c", "it&apos;s", "```"]
