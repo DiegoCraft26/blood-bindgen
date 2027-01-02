@@ -222,7 +222,7 @@ INLINE = [
     (rf"(?<!\w){REF}", target),
     (
         rf"{SPAN}|(?is:<(?P<tag>tt|code|c|kbd|samp){HTML_ATTRIBUTES}>(?:(?!{BLANK}).)+?</(?P=tag)>)"
-        rf"""|href\s*=\s*"[^"\n]*"|href\s*=\s*'[^'\n]*'|https?://[^\s<>"')]+"""
+        rf"""|(?i:href\s*=\s*"[^"\n]*"|href\s*=\s*'[^'\n]*'|https?://[^\s<>"']+)|(?<!\w)\[[^\[\]\n]+\]\([^)\s]+\)"""
         rf"|(?<![\\\w%])%(?P<plain>[A-Za-z_]\w*)",
         lambda m: m["plain"] or m[0],
     ),
