@@ -179,7 +179,7 @@ def target(m: re.Match) -> str:
 
 
 EMPHASIS = (
-    rf"(?i)<(?P<tag>(?P<bold>b|strong)|i|em)(?(bold){HTML_ATTRIBUTES})>"
+    rf"(?i)<(?P<tag>(?P<bold>b|strong)|i|em|cite)(?(bold){HTML_ATTRIBUTES})>"
     rf"(?P<words>(?:(?!{BLANK}|</?(?P=tag)(?=[ \t>]))[^`{ASIDE}])+)</(?P=tag)>"
 )
 
@@ -187,7 +187,7 @@ EMPHASIS = (
 def emphasis(m: re.Match) -> str:
     mark = "**" if m["bold"] else "*"
     words = m["words"].strip()
-    same = r"(?i)<(?:i|em)>" if mark == "*" else rf"(?i)<(?:b|strong){HTML_ATTRIBUTES}>"
+    same = r"(?i)<(?:i|em|cite)>" if mark == "*" else rf"(?i)<(?:b|strong){HTML_ATTRIBUTES}>"
     if not words or "*" in words or re.search(same, words):
         return m[0]
     # Check for literal stars before adding any for the inner tags. Each match excludes its own tag inside.
@@ -244,6 +244,10 @@ INLINE = [
         lambda m: target(m) if m[1] else m[0],
     ),
     (EMPHASIS, emphasis),
+    (
+        rf"(?i)<q>((?:(?!{BLANK}|</?q>)[^`{ASIDE}])+)</q>",
+        lambda m: f'"{m[1].strip()}"' if m[1].strip() else m[0],
+    ),
     (
         rf"(?i)<(?P<tag>del|s|strike)>((?:(?!{BLANK}|</?(?:del|s|strike)>)[^`{ASIDE}])+)</(?P=tag)>",
         lambda m: f"~~{m[2].strip()}~~" if m[2].strip() and "~~" not in m[2] else m[0],
