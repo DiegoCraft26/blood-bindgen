@@ -1788,3 +1788,12 @@ def test_presentational_html_in_prose():
     assert doxygen.translated(['<code><span class="x">file</span></code>']) == ['`<span class="x">file</span>`']
     assert doxygen.translated(["<code>users' &lt;span&gt;</code>"]) == ["`users' <span>`"]
     assert doxygen.translated([f"`{line}`"]) == [f"`{line}`"]
+
+
+def test_at_c_with_leading_hash():
+    line = "Uses @c #define lines."
+    assert doxygen.translated([line]) == ["Uses `#define` lines."]
+    assert doxygen.translated(["See @c #include."]) == ["See `#include`."]
+    literal = [f"`{line}`", "```", line, "```"]
+    assert doxygen.translated(literal) == literal
+    assert doxygen.translated(["@code", line, "@endcode"]) == ["```c", line, "```"]
