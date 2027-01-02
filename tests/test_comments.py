@@ -521,6 +521,21 @@ def test_section_headings():
 
 
 @pytest.mark.parametrize("prefix", ["@", "\\"])
+def test_headerdoc_discussion_keeps_description(prefix):
+    assert doxygen.translated([f"{prefix}discussion It may block.", "Do not call from a signal handler."]) == [
+        "It may block.",
+        "Do not call from a signal handler.",
+    ]
+
+
+def test_headerdoc_discussion_stays_literal_in_code():
+    line = "@discussion It may block."
+    span = f"`{line}`"
+    fence = ["~~~text", line, "~~~"]
+    assert doxygen.translated([span, "@code", line, "@endcode", *fence]) == [span, "```c", line, "```", *fence]
+
+
+@pytest.mark.parametrize("prefix", ["@", "\\"])
 def test_inline_anchor_is_hidden_outside_code(prefix):
     line = f"Opens it. {prefix}anchor here Then reads."
     html = f"foo {prefix}anchor bar"
