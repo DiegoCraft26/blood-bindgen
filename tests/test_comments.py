@@ -1788,3 +1788,15 @@ def test_presentational_html_in_prose():
     assert doxygen.translated(['<code><span class="x">file</span></code>']) == ['`<span class="x">file</span>`']
     assert doxygen.translated(["<code>users' &lt;span&gt;</code>"]) == ["`users' <span>`"]
     assert doxygen.translated([f"`{line}`"]) == [f"`{line}`"]
+
+
+def test_html_img_in_prose():
+    line = '<img src="states.png" alt="The states"> See above.'
+    assert doxygen.translated([line]) == ["The states See above."]
+    assert doxygen.translated(["<IMG src='a.png' alt='A &amp; B' /> Next."]) == ["A & B Next."]
+    assert doxygen.translated(['<img src="states.png"> See above.']) == ["See above."]
+    assert doxygen.translated(['Before <img src="states.png" alt=""> after.']) == ["Before after."]
+    for start, end in [("@code", "@endcode"), ("```", "```")]:
+        assert line in doxygen.translated([start, line, end])
+    assert doxygen.translated([f"`{line}`"]) == [f"`{line}`"]
+    assert doxygen.translated([f"<code>{line}</code>"]) == [f"`{line}`"]
