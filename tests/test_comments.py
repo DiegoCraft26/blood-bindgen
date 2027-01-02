@@ -1534,6 +1534,29 @@ def test_array_parameter_names():
     assert doxygen.translated(["@code", line, "@endcode"]) == ["```c", line, "```"]
 
 
+def test_docbook_note_and_warning():
+    assert doxygen.translated(["<note>It is not thread safe.</note>", "<warning>It may change.</warning>"]) == [
+        "Note: It is not thread safe.",
+        "Warning: It may change.",
+    ]
+    assert doxygen.translated(["<note>Use @c reset", "before calling `open`.</note>"]) == [
+        "Note: Use `reset`",
+        "before calling `open`.",
+    ]
+    assert doxygen.translated(["<note>Unclosed.", "<warning>Still open.</note>"]) == [
+        "<note>Unclosed.",
+        "<warning>Still open.</note>",
+    ]
+
+
+@pytest.mark.parametrize("tag", ["note", "warning"])
+def test_docbook_titles_stay_literal_in_code(tag):
+    literal = f"<{tag}>Example.</{tag}>"
+    assert doxygen.translated([f"`{literal}`", "```xml", literal, "```"]) == [f"`{literal}`", "```xml", literal, "```"]
+    assert doxygen.translated([f"<code>{literal}</code>"]) == [f"`{literal}`"]
+    assert doxygen.clean(["@code", literal, "@endcode"]) == f"```c\n{literal}\n```"
+
+
 def test_html_paragraphs():
     assert doxygen.translated(["One.<p>Two.</p>"]) == ["One.", "", "Two."]
     assert doxygen.translated(["One.", "<p>Two.</p>"]) == ["One.", "", "Two."]

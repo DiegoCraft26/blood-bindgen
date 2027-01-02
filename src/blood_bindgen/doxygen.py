@@ -245,6 +245,11 @@ INLINE = [
     ),
     (EMPHASIS, emphasis),
     (
+        rf"{SPAN}|(?i:<(?P<title>note|warning){HTML_ATTRIBUTES}>"
+        r"(?P<body>(?:(?!</?(?:note|warning)\b).)*)</(?P=title)\s*>)",
+        lambda m: f"{m['title'].capitalize()}: {m['body'].strip()}".rstrip() if m["title"] else m[0],
+    ),
+    (
         rf"(?i)<(?P<tag>del|s|strike)>((?:(?!{BLANK}|</?(?:del|s|strike)>)[^`{ASIDE}])+)</(?P=tag)>",
         lambda m: f"~~{m[2].strip()}~~" if m[2].strip() and "~~" not in m[2] else m[0],
     ),
