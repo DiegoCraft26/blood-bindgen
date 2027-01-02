@@ -248,6 +248,10 @@ INLINE = [
         lambda m: f"~~{m[2].strip()}~~" if m[2].strip() and "~~" not in m[2] else m[0],
     ),
     (
+        rf"(?i)<(?P<tag>u|ins){HTML_ATTRIBUTES}>((?:(?!{BLANK}|</?(?P=tag)(?=[ \t>]))[^`{ASIDE}])+)</(?P=tag)>",
+        lambda m: m[2].strip() if m[2].strip() else m[0],
+    ),
+    (
         rf"""(?i)<a\s+href=(?P<q>["'])(?P<url>[^\s()"'<>`{ASIDE}]+)(?P=q)[^>]*>"""
         rf"""(?P<text>(?:(?!{BLANK}|</a>)[^`{ASIDE}])+?)</a>""",
         lambda m: f"[{m['text'].strip()}]({m['url']})" if m["text"].strip() else m[0],
@@ -438,7 +442,7 @@ def html_paragraphs(lines: list[str]) -> list[str]:
 
 
 INLINE_TAG = re.compile(
-    rf"(?is)<(?P<tag>(?P<code>tt|code|c|kbd|samp)|b|strong|i|em|del|s|strike|a){HTML_ATTRIBUTES}>"
+    rf"(?is)<(?P<tag>(?P<code>tt|code|c|kbd|samp)|b|strong|i|em|del|s|strike|u|ins|a){HTML_ATTRIBUTES}>"
     rf"(?:(?!{BLANK}|(?(code)(?!)|<(?P=tag)(?=[ \t>]))).)*?</(?P=tag)>"
 )
 

@@ -1744,3 +1744,14 @@ def test_param_colon():
     literal = [f"`{line}`", "```", line, "```"]
     assert doxygen.translated(literal) == literal
     assert doxygen.translated(["@code", line, "@endcode"]) == ["```c", line, "```"]
+
+
+def test_html_underline_and_ins():
+    line = "It <u>must</u> be <ins>closed</ins>."
+    assert doxygen.translated([line]) == ["It must be closed."]
+    assert doxygen.translated(['<U class="x">A</U> and <ins>B</ins>']) == ["A and B"]
+    assert doxygen.translated(["<u></u> <ins>  </ins>"]) == ["<u></u> <ins>  </ins>"]
+    assert doxygen.translated(["<u>one", "", "two</u>"]) == ["<u>one", "", "two</u>"]
+    literal = [f"`{line}`", "```html", line, "```"]
+    assert doxygen.translated(literal) == literal
+    assert doxygen.translated(["@code", line, "@endcode"]) == ["```c", line, "```"]
