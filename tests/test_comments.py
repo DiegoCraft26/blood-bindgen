@@ -1767,6 +1767,21 @@ def test_doxygen_percent_link_suppressor():
         "[x](docs/%Bar.html)",
         "HTTPS://x.org/%Bar",
     ]
+    assert doxygen.translated(["Format %s as %d (%Y-%m-%d).", 'printf("%s", x);', 'printf("%ld", x);']) == [
+        "Format %s as %d (%Y-%m-%d).",
+        'printf("%s", x);',
+        'printf("%ld", x);',
+    ]
+    assert doxygen.translated(["Format %s as %ld.", "Use %zu bytes.", "%lu %lf %lx %lld %zd %hd %hu %lc %ls %Lf"]) == [
+        "Format %s as %ld.",
+        "Use %zu bytes.",
+        "%lu %lf %lx %lld %zd %hd %hu %lc %ls %Lf",
+    ]
+    assert doxygen.translated(['Use "%s" and %Buffer.', "Use %ab and %A1.", "Use %len and %list."]) == [
+        'Use "%s" and Buffer.',
+        "Use ab and A1.",
+        "Use len and list.",
+    ]
     literal = [f"`{line}`", "`%d`", "```", line, "```"]
     assert doxygen.translated(literal) == literal
     assert doxygen.translated(["@code", line, "@endcode"]) == ["```c", line, "```"]

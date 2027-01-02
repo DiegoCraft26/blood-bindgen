@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Doxygen `%Word` link-suppression markers now drop the leading `%` in doc comments (by @JoelObinnaEze).
 - Doxygen group marks `@{` and `@}` (and `\{` and `\}`) are dropped from doc comments (by @jaxels1).
 - Doxygen `@param` and `@tparam` with a colon after the name are formatted as parameter entries (by @jaxels1).
 - Doxygen `@return - the size` now renders as `Returns: the size` while `@return -1` keeps its minus sign (by @TPOALOS).
@@ -11,7 +12,6 @@
 - Doxygen `@retval` drops the dash between a return value and its description, as in `@retval 0 - on success` (by @JoelObinnaEze).
 - Parameter names keep their array suffix in doc comments, including `out[]` and `out[4]` (by @pxlxn).
 - HTML `&mdash;` and `&ndash;` entities now render as `-` in doc comments (by @JoelObinnaEze).
-- Doxygen `%Word` link-suppression markers now drop the leading `%` in doc comments (by @JoelObinnaEze).
 - A struct that ends in another one with a zero-length array is no longer lent as a copy, and `--wrap` leaves out the structs and
   unions that clang and GCC pass in different ways.
 - `check` leaves `unchecked`, with the reason, what it cannot compare fairly: a constant that only shares its name with one of an

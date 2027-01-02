@@ -234,7 +234,8 @@ INLINE = [
     (
         rf"{SPAN}|(?is:<(?P<tag>tt|code|c|kbd|samp){HTML_ATTRIBUTES}>(?:(?!{BLANK}).)+?</(?P=tag)>)"
         rf"""|(?i:href\s*=\s*"[^"\n]*"|href\s*=\s*'[^'\n]*'|https?://[^\s<>"']+)|(?<!\w)\[[^\[\]\n]+\]\([^)\s]+\)"""
-        rf"|(?<![\\\w%])%(?P<plain>[A-Za-z_]\w*)",
+        rf'|"(?:\\[^\n]|[^"\\\n])*"'
+        rf"|(?<![\\\w%])%(?!(?:(?:hh?|ll?|[jzt])[diouxX]|l[cs]|(?i:l[fega]))\b)(?P<plain>[A-Za-z_]\w+)",
         lambda m: m["plain"] or m[0],
     ),
     (r"\\(--|[%#&$\x22.=])", r"\1"),
