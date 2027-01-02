@@ -1788,3 +1788,11 @@ def test_presentational_html_in_prose():
     assert doxygen.translated(['<code><span class="x">file</span></code>']) == ['`<span class="x">file</span>`']
     assert doxygen.translated(["<code>users' &lt;span&gt;</code>"]) == ["`users' <span>`"]
     assert doxygen.translated([f"`{line}`"]) == [f"`{line}`"]
+
+
+def test_doxygen_c_hyphen():
+    assert doxygen.translated(["A @c NULL-terminated list."]) == ["A `NULL-terminated` list."]
+    assert doxygen.translated(["Pass @c foo-bar-baz."]) == ["Pass `foo-bar-baz`."]
+    assert doxygen.translated(["Keep `@c NULL-terminated` literal."]) == ["Keep `@c NULL-terminated` literal."]
+    assert doxygen.clean(["@code", "@c NULL-terminated", "@endcode"]) == "```c\n@c NULL-terminated\n```"
+    assert doxygen.translated(["```c", "@c NULL-terminated", "```"]) == ["```c", "@c NULL-terminated", "```"]
