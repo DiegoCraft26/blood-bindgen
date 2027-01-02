@@ -179,7 +179,7 @@ def target(m: re.Match) -> str:
 
 
 EMPHASIS = (
-    rf"(?i)<(?P<tag>(?P<bold>b|strong)|i|em)(?(bold){HTML_ATTRIBUTES})>"
+    rf"(?i)<(?P<tag>(?P<bold>b|strong)|i|em){HTML_ATTRIBUTES}>"
     rf"(?P<words>(?:(?!{BLANK}|</?(?P=tag)(?=[ \t>]))[^`{ASIDE}])+)</(?P=tag)>"
 )
 
@@ -187,8 +187,8 @@ EMPHASIS = (
 def emphasis(m: re.Match) -> str:
     mark = "**" if m["bold"] else "*"
     words = m["words"].strip()
-    same = r"(?i)<(?:i|em)>" if mark == "*" else rf"(?i)<(?:b|strong){HTML_ATTRIBUTES}>"
-    if not words or "*" in words or re.search(same, words):
+    same = "b|strong" if m["bold"] else "i|em"
+    if not words or "*" in words or re.search(rf"(?i)<(?:{same}){HTML_ATTRIBUTES}>", words):
         return m[0]
     # Check for literal stars before adding any for the inner tags. Each match excludes its own tag inside.
     return f"{mark}{re.sub(EMPHASIS, emphasis, words)}{mark}"

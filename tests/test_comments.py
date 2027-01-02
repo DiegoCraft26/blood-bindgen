@@ -1404,6 +1404,12 @@ def test_html_lists_with_optional_end_tags():
     "source, expected",
     [
         ("<b>Not</b> thread safe, <em>see</em> below.", "**Not** thread safe, *see* below."),
+        ('A <em class="x">fast</em> and <i class="y">safe</i> call.', "A *fast* and *safe* call."),
+        ("<I title='a > b'>Read <b>this</b></i>", "*Read **this***"),
+        ("<em><i class=x>nested</i></em>", "<em><i class=x>nested</i></em>"),
+        ("Keep `<i id=x>literal</i>`.", "Keep `<i id=x>literal</i>`."),
+        ("@code\n<em id=x>literal</em>\n@endcode", "```c\n<em id=x>literal</em>\n```"),
+        ("~~~html\n<i class=x>literal</i>\n~~~", "~~~html\n<i class=x>literal</i>\n~~~"),
         ('<strong class="x">Never</strong> call it twice.', "**Never** call it twice."),
         ("<B id='a' title='a > b'>Read <em>this</em></b>", "**Read *this***"),
         ("<b><strong class=x>nested</strong></b>", "<b><strong class=x>nested</strong></b>"),
