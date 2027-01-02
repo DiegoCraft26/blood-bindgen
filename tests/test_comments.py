@@ -1788,3 +1788,18 @@ def test_presentational_html_in_prose():
     assert doxygen.translated(['<code><span class="x">file</span></code>']) == ['`<span class="x">file</span>`']
     assert doxygen.translated(["<code>users' &lt;span&gt;</code>"]) == ["`users' <span>`"]
     assert doxygen.translated([f"`{line}`"]) == [f"`{line}`"]
+
+
+def test_p_with_address_of_operator():
+    assert doxygen.translated(["Pass @p &cfg here."]) == ["Pass `&cfg` here."]
+    assert doxygen.translated([r"Pass \p &cfg->field here."]) == ["Pass `&cfg->field` here."]
+    literal = ["`Pass @p &cfg here.`", "```", "Pass @p &cfg here.", "```", "@code", "Pass @p &cfg here.", "@endcode"]
+    assert doxygen.translated(literal) == [
+        "`Pass @p &cfg here.`",
+        "```",
+        "Pass @p &cfg here.",
+        "```",
+        "```c",
+        "Pass @p &cfg here.",
+        "```",
+    ]
