@@ -1788,3 +1788,12 @@ def test_presentational_html_in_prose():
     assert doxygen.translated(['<code><span class="x">file</span></code>']) == ['`<span class="x">file</span>`']
     assert doxygen.translated(["<code>users' &lt;span&gt;</code>"]) == ["`users' <span>`"]
     assert doxygen.translated([f"`{line}`"]) == [f"`{line}`"]
+
+
+def test_at_c_with_leading_colons():
+    line = "Calls @c ::open first."
+    assert doxygen.translated([line]) == ["Calls `::open` first."]
+    assert doxygen.translated(["Calls @c ::ns::open."]) == ["Calls `::ns::open`."]
+    literal = [f"`{line}`", "```", line, "```"]
+    assert doxygen.translated(literal) == literal
+    assert doxygen.translated(["@code", line, "@endcode"]) == ["```c", line, "```"]
