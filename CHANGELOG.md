@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Doc comments now translate `\::` and `\|` in prose, keeping escaped pipes in Markdown table rows (by @Fl3xiGamer).
 - HTML ordered lists now render as numbered items instead of bullets.
 - Doxygen group marks `@{` and `@}` (and `\{` and `\}`) are dropped from doc comments (by @jaxels1).
 - Doxygen `@param` and `@tparam` with a colon after the name are formatted as parameter entries (by @jaxels1).
