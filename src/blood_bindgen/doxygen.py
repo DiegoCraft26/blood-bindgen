@@ -90,6 +90,7 @@ REGIONS = [
         for name in "tt code c kbd samp".split()
     ),
     (r"<!--", r"-->", comment),
+    (r"""(?i:<a[ \t]+name[ \t]*=[ \t]*(?:"[^"\n]*"|'[^'\n]*'|[^\s<>"']+)[ \t]*>[ \t]*</a>)""", "", cut),
     (rf"{AT}internal\b", r"[@\\]endinternal\b|\Z", cut),
     (rf"{AT}endinternal\b", "", cut),
     (rf"{AT}f\$\s*[@\\]f\$", "", same),
