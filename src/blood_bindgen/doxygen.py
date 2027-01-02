@@ -218,6 +218,17 @@ def entities(text: str, *, angle: bool = True) -> str:
     )
 
 
+IMG_ALT = re.compile(r"""(?i)(?:^|[\s/])alt\s*=\s*(?:"([^"\n]*)"|'([^'\n]*)')""")
+
+
+def html_image(m: re.Match) -> str:
+    alt = IMG_ALT.search(m["attrs"] or "")
+    text = entities((alt[1] if alt[1] is not None else alt[2]).strip(), angle=False) if alt else ""
+    if text:
+        return f"{m['pre']}{text}{m['post']}"
+    return " " if m["pre"] and m["post"] else ""
+
+
 # (pattern, what to write), in this order. Code spans, formulas and escapes such as `@@` are already set aside.
 INLINE = [
     (
@@ -238,6 +249,10 @@ INLINE = [
         rf"((?:(?!{BLANK})[^`{ASIDE}])+?)\s*</(?P=tag)>)"
         rf"|(?i:</?(?:center|small|span){HTML_ATTRIBUTES}>)|&(?:quot|amp|mdash|ndash);",
         lambda m: f"`{entities(m[2])}`" if m[2] else "" if m[0][0] == "<" else entities(m[0], angle=False),
+    ),
+    (
+        rf"{SPAN}|(?P<pre>[ \t]*)(?i:<img(?P<attrs>{HTML_ATTRIBUTES})>)(?P<post>[ \t]*)",
+        lambda m: html_image(m) if m["attrs"] is not None else m[0],
     ),
     (
         r"\{@link[ \t]+(#?[\w$][\w.#$]*(?:\([^(){}\n]*\))?)(?:[ \t]+([^{}\n]*))?\}|" + SPAN,
