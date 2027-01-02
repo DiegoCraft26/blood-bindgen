@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Javadoc `{@linkplain io_close close}` now shows its label as plain text in doc comments, and the target without code formatting when no label is given.
+
 ## 1.0.2 (released 2027-01-01)
 
 - Official Windows (x86-64) support for `check`, `generate` and `verify`: LLP64 `long`/`off_t`/`wchar_t` sizes, Win64 ABI bool/struct rules, MSVC C++ constant evaluation, CRLF macro continuations, UTF-8 I/O, and `windows-2025` CI coverage (2,212 tests passing with Blood 0.0.30).

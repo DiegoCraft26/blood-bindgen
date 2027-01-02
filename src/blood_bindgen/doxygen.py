@@ -178,6 +178,15 @@ def target(m: re.Match) -> str:
     return (m[2] or "").strip() or f"`{m[1].lstrip(':#')}`"
 
 
+def javadoc_link(m: re.Match) -> str:
+    """The label of a `{@link}` or `{@linkplain}`, or else its target, plain for linkplain."""
+    label = (m[3] or "").strip()
+    if label:
+        return label
+    name = m[2].lstrip(":#")
+    return name if m[1] else f"`{name}`"
+
+
 EMPHASIS = (
     rf"(?i)<(?P<tag>(?P<bold>b|strong)|i|em)(?(bold){HTML_ATTRIBUTES})>"
     rf"(?P<words>(?:(?!{BLANK}|</?(?P=tag)(?=[ \t>]))[^`{ASIDE}])+)</(?P=tag)>"
@@ -240,8 +249,8 @@ INLINE = [
         lambda m: f"`{entities(m[2])}`" if m[2] else "" if m[0][0] == "<" else entities(m[0], angle=False),
     ),
     (
-        r"\{@link[ \t]+(#?[\w$][\w.#$]*(?:\([^(){}\n]*\))?)(?:[ \t]+([^{}\n]*))?\}|" + SPAN,
-        lambda m: target(m) if m[1] else m[0],
+        r"\{@link(plain)?[ \t]+(#?[\w$][\w.#$]*(?:\([^(){}\n]*\))?)(?:[ \t]+([^{}\n]*))?\}|" + SPAN,
+        lambda m: javadoc_link(m) if m[2] else m[0],
     ),
     (EMPHASIS, emphasis),
     (

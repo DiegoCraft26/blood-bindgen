@@ -1719,6 +1719,21 @@ def test_javadoc_link():
     assert doxygen.translated([malformed]) == [malformed]
 
 
+def test_javadoc_linkplain():
+    link = "{@linkplain io_close close}"
+    assert doxygen.translated([f"See {link} for cleanup."]) == ["See close for cleanup."]
+    assert doxygen.translated(["See {@linkplain IO#close() closing a handle} and {@linkplain io_open}."]) == [
+        "See closing a handle and io_open."
+    ]
+    assert doxygen.translated([f"`{link}` and {link}"]) == [f"`{link}` and close"]
+    assert doxygen.clean(["@code", link, "@endcode"]) == f"```c\n{link}\n```"
+    for fence in ("```", "~~~"):
+        example = [fence + "text", link, fence]
+        assert doxygen.translated([*example, link]) == [*example, "close"]
+    malformed = "{@linkplain } and {@linkplain #} and {@linkplain unfinished"
+    assert doxygen.translated([malformed]) == [malformed]
+
+
 def test_retval_dash_separator():
     line = "@retval 0 - on success"
     assert doxygen.translated([line]) == ["Returns `0`: on success"]
