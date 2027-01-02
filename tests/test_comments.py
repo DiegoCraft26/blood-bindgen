@@ -1534,6 +1534,15 @@ def test_array_parameter_names():
     assert doxygen.translated(["@code", line, "@endcode"]) == ["```c", line, "```"]
 
 
+def test_sections_without_titles():
+    assert doxygen.translated(["@section errors", "It fails."]) == ["## errors", "It fails."]
+    assert doxygen.translated([r"\subsection details"]) == ["### details"]
+    assert doxygen.translated(["@section io File access"]) == ["## File access"]
+    literal = ["`@section errors`", "```", "@section errors", "```"]
+    assert doxygen.translated(literal) == literal
+    assert doxygen.translated(["@code", "@section errors", "@endcode"]) == ["```c", "@section errors", "```"]
+
+
 def test_html_paragraphs():
     assert doxygen.translated(["One.<p>Two.</p>"]) == ["One.", "", "Two."]
     assert doxygen.translated(["One.", "<p>Two.</p>"]) == ["One.", "", "Two."]
