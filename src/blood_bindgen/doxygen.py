@@ -143,7 +143,7 @@ ITEMS = [  # each starts a line of its own, also after some text
 ]
 LINES = [  # only at the start of a line
     ("arg", PARAM, r"`\1`: "),
-    ("brief short", r"\s+|$", ""),
+    ("brief short", r":?(?:\s+|$)", ""),
     ("par", r"\s+(.+?)\s*$", r"**\1**"),
     ("par", r"$", ""),
     ("section", HEADING, r"## \1"),
