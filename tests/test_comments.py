@@ -1340,6 +1340,18 @@ def test_javadoc_code_tag():
     assert doxygen.translated(["{@code new int[]{1, 2}}"]) == ["`new int[]{1, 2}`"]
 
 
+def test_javadoc_literal_tag():
+    assert doxygen.translated(["Is {@literal a and b} here."]) == ["Is a and b here."]
+    assert doxygen.translated(["Keep `{@literal a and b}` literal."]) == ["Keep `{@literal a and b}` literal."]
+    assert doxygen.translated(["```c", "{@literal a and b}", "```"]) == ["```c", "{@literal a and b}", "```"]
+    assert doxygen.clean(["@code", "{@literal a and b}", "@endcode"]) == "```c\n{@literal a and b}\n```"
+    assert doxygen.translated(["{@literal <b>x</b>} and {@literal @ref foo}"]) == ["<b>x</b> and @ref foo"]
+    assert doxygen.translated(["{@literal } and {@literal} and {@literal a`b}"]) == [
+        "{@literal } and {@literal} and {@literal a`b}"
+    ]
+    assert doxygen.translated(["{@literal {a, b}}"]) == ["{a, b}"]
+
+
 def test_html_br_line_breaks():
     assert doxygen.translated(["first<br>second", "line<br/>two", "a<br />b"]) == [
         "first",

@@ -87,6 +87,11 @@ REGIONS = [
         "",
         lambda m, _, aside: aside(f"`{m['jcode']}`"),
     ),
+    (
+        r"\{@literal[ \t]+(?P<jliteral>(?:\{[^{}\n`]*\}|[^\s{}`])(?:[ \t]*(?:\{[^{}\n`]*\}|[^\s{}`]))*)[ \t]*\}",
+        "",
+        lambda m, _, aside: aside(m["jliteral"]),
+    ),
     (rf"{AT}verbatim\b", r"[@\\]endverbatim\b|\Z", verbatim),
     (r"""<[pP][rR][eE](?=[\s/>])(?:[^>"']|"[^"]*"|'[^']*')*>""", r"</[pP][rR][eE]\s*>", pre),
     # Notes for the authors of the library.
