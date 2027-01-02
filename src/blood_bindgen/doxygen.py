@@ -169,7 +169,7 @@ DROPPED = set(
     tableofcontents test typedef union until var verbinclude verifies vhdlflow weakgroup xmlinclude xrefitem
     """.split()
 )
-REF = r"""[@\\]ref\s+((?:::|\#)?\w+(?:(?:::|\#|\.|->)\w+)*(?:\(\))?)(?:[ \t]+"([^"\n]+(?:\n[^"\n]+)?)")?"""
+REF = r"""[@\\](?:ref|subpage)\s+((?:::|\#)?\w+(?:(?:::|\#|\.|->)\w+)*(?:\(\))?)(?:[ \t]+"([^"\n]+(?:\n[^"\n]+)?)")?"""
 LINK = r"[@\\]link\s+((?:(?![@\\]endlink\b)\S)+)\s+((?:(?![@\\](?:end)?link\b).)*?)[@\\]endlink(?!\w)"
 
 

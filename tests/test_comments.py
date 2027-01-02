@@ -521,6 +521,16 @@ def test_section_headings():
 
 
 @pytest.mark.parametrize("prefix", ["@", "\\"])
+def test_inline_subpage_references(prefix):
+    line = f"- {prefix}subpage page_io - core object"
+    assert doxygen.translated([line]) == ["- `page_io` - core object"]
+    assert doxygen.translated([f'See {prefix}subpage page_io "the guide".']) == ["See the guide."]
+    literal = [f"`{line}`", "```", line, "```"]
+    assert doxygen.translated(literal) == literal
+    assert doxygen.translated(["@code", line, "@endcode"]) == ["```c", line, "```"]
+
+
+@pytest.mark.parametrize("prefix", ["@", "\\"])
 def test_inline_anchor_is_hidden_outside_code(prefix):
     line = f"Opens it. {prefix}anchor here Then reads."
     html = f"foo {prefix}anchor bar"
