@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- HTML ordered lists now render as numbered items instead of bullets.
 - Doxygen group marks `@{` and `@}` (and `\{` and `\}`) are dropped from doc comments (by @jaxels1).
 
 - Doxygen inline formulas with `@f(` and `@f)` (or `\f(` and `\f)`) now become Markdown code spans in doc comments (by @loaff123).

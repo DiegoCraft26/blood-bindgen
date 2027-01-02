@@ -1340,11 +1340,37 @@ def test_html_beside_other_marks(source, expected):
 
 def test_html_lists_with_optional_end_tags():
     assert doxygen.translated(["<ul>", "<li>one</li>", "<li>two", "</ul>"]) == ["- one", "- two"]
-    assert doxygen.translated(["<ol><li>one<li> two</li></ol>"]) == ["- one", "- two"]
+    assert doxygen.translated(["<ol><li>one<li> two</li></ol>"]) == ["1. one", "1. two"]
     assert doxygen.translated(["before<li>one</li>after"]) == ["before", "- one", "after"]
     literal = "<li>one</li>"
     assert doxygen.translated(["`<li>`", "```html", literal, "```"]) == ["`<li>`", "```html", literal, "```"]
     assert doxygen.clean(["@code", literal, "@endcode"]) == "```c\n<li>one</li>\n```"
+
+
+def test_html_ordered_lists():
+    ordered = "<ol><li>Open it.</li><li>Read it.</li></ol>"
+    assert doxygen.translated([ordered]) == ["1. Open it.", "1. Read it."]
+    assert doxygen.translated(["<OL>", "  <li>First.</li>", "  <ul>", "    <li>Sub.</li>", "  </ul>", "</OL>"]) == [
+        "  1. First.",
+        "    - Sub.",
+    ]
+    assert doxygen.translated(["<ol>", "<li>One.</li>", "<ul>", "<li>Sub.</li>", "</ol>", "<li>Two.</li>"]) == [
+        "1. One.",
+        "- Sub.",
+        "- Two.",
+    ]
+    assert doxygen.translated(["<ul>", "<li>Outer.</li>", "<ol>", "<li>Inner.</li>", "</ol>", "<li>After.</li>"]) == [
+        "- Outer.",
+        "1. Inner.",
+        "- After.",
+    ]
+    assert doxygen.translated([f"`{ordered}`", "```html", ordered, "```"]) == [
+        f"`{ordered}`",
+        "```html",
+        ordered,
+        "```",
+    ]
+    assert doxygen.clean(["@code", ordered, "@endcode"]) == f"```c\n{ordered}\n```"
 
 
 @pytest.mark.parametrize(

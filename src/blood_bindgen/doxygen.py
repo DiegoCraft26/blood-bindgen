@@ -388,14 +388,25 @@ def block(line: str) -> str | None:
 
 def html_items(lines: list[str]) -> list[str]:
     """Split HTML list items after code regions have been set aside."""
-    out = []
+    out, lists = [], []
+
+    def mark(m: re.Match) -> str:
+        close, tag = m[1], m[2].lower()
+        if tag == "li":
+            return "\n" if close else ("\n1. " if lists[-1:] == ["ol"] else "\n- ")
+        if close:
+            while tag in lists and lists.pop() != tag:
+                pass
+        else:
+            lists.append(tag)
+        return "\n"
+
     for line in lines:
-        if not re.search(r"</?(?:ul|ol|li)>", line, re.I):
+        text = re.sub(r"<(/?)(ul|ol|li)>[ \t]*", mark, line, flags=re.I)
+        if text == line:
             out.append(line)
             continue
         indent = line[: len(line) - len(line.lstrip())]
-        text = re.sub(r"</?(?:ul|ol)>|</li>", "\n", line, flags=re.I)
-        text = re.sub(r"<li>[ \t]*", "\n- ", text, flags=re.I)
         out.extend(indent + part.strip() for part in text.splitlines() if part.strip())
     return out
 
