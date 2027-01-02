@@ -227,6 +227,10 @@ INLINE = [
         rf"((?:(?!{BLANK})[^`{ASIDE}])+?)\s*</(?P=tag)>)|&(?:quot|amp|mdash|ndash);",
         lambda m: f"`{entities(m[2])}`" if m[2] else entities(m[0], angle=False),
     ),
+    (
+        r"\{@link[ \t]+(#?[\w$][\w.#$]*(?:\([^(){}\n]*\))?)(?:[ \t]+([^{}\n]*))?\}|" + SPAN,
+        lambda m: target(m) if m[1] else m[0],
+    ),
     (EMPHASIS, emphasis),
     (
         rf"(?i)<(?P<tag>del|s|strike)>((?:(?!{BLANK}|</?(?:del|s|strike)>)[^`{ASIDE}])+)</(?P=tag)>",

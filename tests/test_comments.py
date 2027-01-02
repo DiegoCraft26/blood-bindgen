@@ -1630,6 +1630,22 @@ def test_html_numeric_entities():
     assert doxygen.translated(["@code", line, "@endcode"]) == ["```c", line, "```"]
 
 
+def test_javadoc_link():
+    link = "{@link io_close}"
+    assert doxygen.translated([f"Close it with {link}."]) == ["Close it with `io_close`."]
+    assert doxygen.translated(["See {@link IO#close() closing a handle} and {@link io_open}."]) == [
+        "See closing a handle and `io_open`."
+    ]
+    assert doxygen.translated([f"`{link}` and {link}"]) == [f"`{link}` and `io_close`"]
+    assert doxygen.clean(["@code", link, "@endcode"]) == f"```c\n{link}\n```"
+    for fence in ("```", "~~~"):
+        example = [fence + "text", link, fence]
+        assert doxygen.translated([*example, link]) == [*example, "`io_close`"]
+    assert doxygen.translated([f"<code>{link}</code> and {link}"]) == [f"`{link}` and `io_close`"]
+    malformed = "{@link } and {@link #} and {@link unfinished"
+    assert doxygen.translated([malformed]) == [malformed]
+
+
 def test_retval_dash_separator():
     line = "@retval 0 - on success"
     assert doxygen.translated([line]) == ["Returns `0`: on success"]
