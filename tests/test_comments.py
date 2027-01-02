@@ -1788,3 +1788,11 @@ def test_presentational_html_in_prose():
     assert doxygen.translated(['<code><span class="x">file</span></code>']) == ['`<span class="x">file</span>`']
     assert doxygen.translated(["<code>users' &lt;span&gt;</code>"]) == ["`users' <span>`"]
     assert doxygen.translated([f"`{line}`"]) == [f"`{line}`"]
+
+
+def test_doxygen_c_equals():
+    assert doxygen.translated(["Set @c mode=fast to skip it."]) == ["Set `mode=fast` to skip it."]
+    assert doxygen.translated(["Pass @c flag=1."]) == ["Pass `flag=1`."]
+    assert doxygen.translated(["Keep `@c mode=fast` literal."]) == ["Keep `@c mode=fast` literal."]
+    assert doxygen.clean(["@code", "@c mode=fast", "@endcode"]) == "```c\n@c mode=fast\n```"
+    assert doxygen.translated(["```c", "@c mode=fast", "```"]) == ["```c", "@c mode=fast", "```"]
