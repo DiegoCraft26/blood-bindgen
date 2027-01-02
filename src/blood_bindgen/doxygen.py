@@ -129,7 +129,10 @@ TITLES = {
     "Throws": "throw throws raises exception",
     "See also": "see sa seealso",
 }
-PARAM = r"(?:\s*\[[\w, ]+\]\s*|\s+)(?:\*(?=\w))?(\w+(?:\[\d*\])?(?:,\w+)*|\.\.\.):?\s+(?:-\s+)?(?=\S)"
+PARAM_PREFIX = r"(?:\s*\[[\w, ]+\]\s*|\s+)"
+PARAM_DESCRIPTION = r":?\s+(?:-\s+)?(?=\S)"
+PARAM = PARAM_PREFIX + r"(?:\*(?=\w))?(\w+(?:\[\d*\])?(?:,\w+)*|\.\.\.)" + PARAM_DESCRIPTION
+TICKED_PARAM = re.compile(rf"{PARAM_PREFIX}({ASIDE}(\d+){ASIDE}){PARAM_DESCRIPTION}")
 HEADING = r"\s+\S+\s+(.+?)\s*$"
 # (commands, what follows, what to write). Of two rows for a command, the first that matches counts.
 ITEMS = [  # each starts a line of its own, also after some text
@@ -301,7 +304,7 @@ def clean(lines: list[str]) -> str:
 def translated(lines: list[str]) -> list[str]:
     """The lines of a comment, with the Doxygen commands that we know in Markdown."""
     text, literals = regions(lines)
-    text = "\n".join(translated_prose(text.split("\n")))
+    text = "\n".join(translated_prose(text.split("\n"), literals))
     return restored(re.sub(r"\n(?:[ \t]*\n){2,}", "\n\n", text), literals)
 
 
@@ -382,7 +385,7 @@ def items(line: str) -> list[str]:
     return [parts[0], *(indent + part for part in parts[1:])]
 
 
-def block(line: str) -> str | None:
+def block(line: str, literals=()) -> str | None:
     """A line with the command that begins it in Markdown, or None if the line goes."""
     if heading := re.fullmatch(r"(\s*)<h([1-6])\b[^>]*>(.*?)</h\2\s*>\s*", line, re.I):
         return heading[1] + "#" * int(heading[2]) + " " + heading[3].strip()
@@ -395,9 +398,16 @@ def block(line: str) -> str | None:
         # `@name: its name` is a parameter in the comments of Linux and GLib, not a command.
         if m[2] in DROPPED and not re.match(r":[ \t]*\S", line[m.end() :]):
             return None
+        # Keep the protected code span intact. Other literals need not be parameter names.
+        if (
+            m[2] == "param"
+            and (name := TICKED_PARAM.match(line, m.end()))
+            and re.fullmatch(r"`\w+`", literals[int(name[2])])
+        ):
+            return m[1] + name[1] + ": " + line[name.end() :]
         for follows, write in STARTS.get(m[2], ()):
             if found := follows.match(line, m.end()):
-                return block((m[1] + found.expand(write) + line[found.end() :]).rstrip())
+                return block((m[1] + found.expand(write) + line[found.end() :]).rstrip(), literals)
     return line
 
 
@@ -443,11 +453,11 @@ INLINE_TAG = re.compile(
 )
 
 
-def translated_prose(lines: list[str]) -> list[str]:
+def translated_prose(lines: list[str], literals=()) -> list[str]:
     """The text between the regions, first line by line and then inline."""
     text = "\n".join(html_items(html_paragraphs(line_breaks(lines))))
     text = INLINE_TAG.sub(lambda m: m[0].replace("-#", CUT), text)
-    found = [block(part) for line in text.split("\n") for part in items(line)]
+    found = [block(part, literals) for line in text.split("\n") for part in items(line)]
     text = "\n".join(x for x in found if x is not None).replace(CUT, "-#")
     for pattern, write in INLINE:
         text = re.sub(pattern, write, text, flags=re.S)

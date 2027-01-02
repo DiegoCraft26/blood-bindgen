@@ -1583,6 +1583,22 @@ def test_compact_param_direction():
     assert doxygen.translated(["@code", line, "@endcode"]) == ["```c", line, "```"]
 
 
+@pytest.mark.parametrize("prefix", ["@", "\\"])
+def test_backticked_param_name(prefix):
+    line = f"{prefix}param `n` The size"
+    assert doxygen.translated([line]) == ["`n`: The size"]
+    assert doxygen.translated([f"{prefix}param `n`: The size"]) == ["`n`: The size"]
+    assert doxygen.translated([f"Read. {prefix}param[in] `buf` - Holds `n` bytes"]) == [
+        "Read.",
+        "`buf`: Holds `n` bytes",
+    ]
+    literal = [f"``{line}``", "```", line, "```", f"{prefix}param `a + b` unchanged", f"{prefix}param `n`"]
+    assert doxygen.translated(literal) == literal
+    assert doxygen.translated([f"See ({line})"]) == [f"See ({line})"]
+    assert doxygen.translated([f"{prefix}param\u00a0n The size"]) == ["`n`: The size"]
+    assert doxygen.translated(["@code", line, "@endcode"]) == ["```c", line, "```"]
+
+
 def test_html_code_attributes():
     tag = '<code class="x">NULL</code>'
     assert doxygen.translated([f"Pass {tag}."]) == ["Pass `NULL`."]
