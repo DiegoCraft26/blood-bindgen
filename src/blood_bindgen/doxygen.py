@@ -83,7 +83,7 @@ REGIONS = [
     # Not `@code: a parameter`, nor the `{@code ...}` of Java.
     (rf"(?<!\{{){AT}code(?![\w:])(?:\{{\.?(?P<language>[\w+-]*)[^}}\n]*\}})?", r"[@\\]endcode\b|\Z", code),
     (
-        r"\{@code[ \t]+(?P<jcode>(?:\{[^{}\n`]*\}|[^\s{}`])(?:[ \t]*(?:\{[^{}\n`]*\}|[^\s{}`]))*)[ \t]*\}",
+        r"\{@(?:code|value)[ \t]+(?P<jcode>(?:\{[^{}\n`]*\}|[^\s{}`])(?:[ \t]*(?:\{[^{}\n`]*\}|[^\s{}`]))*)[ \t]*\}",
         "",
         lambda m, _, aside: aside(f"`{m['jcode']}`"),
     ),

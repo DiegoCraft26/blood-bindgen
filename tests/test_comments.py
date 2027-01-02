@@ -1788,3 +1788,26 @@ def test_presentational_html_in_prose():
     assert doxygen.translated(['<code><span class="x">file</span></code>']) == ['`<span class="x">file</span>`']
     assert doxygen.translated(["<code>users' &lt;span&gt;</code>"]) == ["`users' <span>`"]
     assert doxygen.translated([f"`{line}`"]) == [f"`{line}`"]
+
+
+def test_javadoc_value_inline_tag():
+    assert doxygen.translated(["Defaults to {@value MAX_LEN}."]) == ["Defaults to `MAX_LEN`."]
+    assert doxygen.translated(["See {@value Foo#BAR} for details."]) == ["See `Foo#BAR` for details."]
+    literal = [
+        "`Defaults to {@value MAX_LEN}.`",
+        "```",
+        "Defaults to {@value MAX_LEN}.",
+        "```",
+        "@code",
+        "Defaults to {@value MAX_LEN}.",
+        "@endcode",
+    ]
+    assert doxygen.translated(literal) == [
+        "`Defaults to {@value MAX_LEN}.`",
+        "```",
+        "Defaults to {@value MAX_LEN}.",
+        "```",
+        "```c",
+        "Defaults to {@value MAX_LEN}.",
+        "```",
+    ]
