@@ -496,6 +496,16 @@ def test_internal_notes_and_code_blocks():
     )
 
 
+@pytest.mark.parametrize("opening", ["@code{.cpp}", "@code {.cpp}", "\\code\t{.cpp}"])
+def test_code_language_marker_is_not_a_body_line(opening):
+    assert doxygen.translated([opening, "int x = 1;", "@endcode"]) == ["```cpp", "int x = 1;", "```"]
+
+
+def test_plain_code_keeps_braces_at_the_start_of_its_body():
+    assert doxygen.translated(["@code { x(); }", "@endcode"]) == ["```c", "{ x(); }", "```"]
+    assert doxygen.translated(["@code", "{.cpp}", "@endcode"]) == ["```c", "{.cpp}", "```"]
+
+
 def test_section_headings():
     assert doxygen.translated(
         [

@@ -81,7 +81,12 @@ REGIONS = [
     (SPAN, "", same),
     (r"@@|\\\\", "", same),
     # Not `@code: a parameter`, nor the `{@code ...}` of Java.
-    (rf"(?<!\{{){AT}code(?![\w:])(?:\{{\.?(?P<language>[\w+-]*)[^}}\n]*\}})?", r"[@\\]endcode\b|\Z", code),
+    (
+        # A spaced `{.ext}` is a language marker, but a spaced `{ ... }` may be code.
+        rf"(?<!\{{){AT}code(?![\w:])(?:(?:[ \t]+(?=\{{\.[\w+-]+\}}))?\{{\.?(?P<language>[\w+-]*)[^}}\n]*\}})?",
+        r"[@\\]endcode\b|\Z",
+        code,
+    ),
     (
         r"\{@code[ \t]+(?P<jcode>(?:\{[^{}\n`]*\}|[^\s{}`])(?:[ \t]*(?:\{[^{}\n`]*\}|[^\s{}`]))*)[ \t]*\}",
         "",
