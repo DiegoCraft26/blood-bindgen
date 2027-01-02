@@ -1639,6 +1639,12 @@ def test_doxygen_percent_link_suppressor():
         "`%d`",
         "`%Buffer`",
     ]
+    assert doxygen.translated(['@c "%d"', '@p "%s"', "[x](https://x.org/%foo)", "https://x.org/%foo"]) == [
+        '`"%d"`',
+        '`"%s"`',
+        "[x](https://x.org/%foo)",
+        "https://x.org/%foo",
+    ]
     assert doxygen.translated(['<a href="https://x.org/%foo">%Bar</a>']) == ["[Bar](https://x.org/%foo)"]
     literal = [f"`{line}`", "`%d`", "```", line, "```"]
     assert doxygen.translated(literal) == literal
